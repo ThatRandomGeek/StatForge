@@ -1,4 +1,4 @@
-import { description, load, progression } from "./metrics";
+import { description, load, progression, progressNote } from "./metrics";
 import { paired } from "./library";
 import { modes, resistance, tracking } from "./catalog";
 import { extraFields, requiredFields } from "./schema";
@@ -136,17 +136,21 @@ export function Logger({
     i.estimated ??
     (sled && s.gym === "bartolo");
   const defaults: Log["values"] = {};
-  if (sled || carry) {
-    defaults["ft per trip"] =
-      i.distance ?? (sled && s.gym === "bartolo" ? "30" : "");
-    defaults.trips = "1";
+  if ((sled || carry) && functional) {
+    if (method !== 1) {
+      defaults["ft per trip"] =
+        i.distance ?? (sled && s.gym === "bartolo" ? "30" : "");
+      defaults.trips = "1";
+    }
     if (carry)
       defaults.implements = ["farmer", "front", "hold"].includes(e.id)
         ? "2"
         : "1";
   }
-  if (i.duration) defaults["duration sec"] = i.duration;
-  if (i.load) defaults[fields.find((k) => k.includes("lb")) ?? "lb"] = i.load;
+  if (i.duration && fields.includes("duration sec"))
+    defaults["duration sec"] = i.duration;
+  if (i.load && fields.some((k) => k.includes("lb")))
+    defaults[fields.find((k) => k.includes("lb"))!] = i.load;
   const prev = { ...current.at(-1)?.values };
   for (const k of ["RIR", "RPE", "technique", "notes"]) delete prev[k];
 
@@ -154,6 +158,11 @@ export function Logger({
     ...defaults,
     ...(edit?.values ?? i.draft ?? prev),
   };
+  const loadKey = fields.includes("lb per dumbbell") ? "lb per dumbbell" : "lb";
+  if ("stack selection" in draft) {
+    draft[loadKey] = draft["stack selection"];
+    delete draft["stack selection"];
+  }
   for (const k of ["kg", "kg per dumbbell"])
     if (k in draft) {
       draft[k.replace("kg", "lb")] = draft[k] ? String(+draft[k] * pounds) : "";
@@ -176,6 +185,9 @@ export function Logger({
           <span>
             ✓ {j + 1} · {details(l)}
           </span>
+          {!s.end && j === current.length - 1 && (
+            <small className="logmeta">{progressNote(d, l)}</small>
+          )}
           {!timed && <small className="logmeta">{description(l)}</small>}
           {!s.end && j === current.length - 1 && progression(l, i.target) && (
             <p>{progression(l, i.target)}</p>
@@ -214,17 +226,22 @@ export function Logger({
                 draft[k] ?? "",
               ]),
             );
+            if (mode === 4 && loadKey in values) {
+              values["stack selection"] = values[loadKey];
+              delete values[loadKey];
+            }
             const measurement = {
               values,
               mode,
               method,
               gear: e.gear,
               gym: s.gym ?? d.gym,
-              implements: carry
-                ? +values.implements
-                : mode === 0 && paired(e)
-                  ? 2
-                  : 1,
+              implements:
+                carry && values.implements
+                  ? +values.implements
+                  : mode === 0 && paired(e)
+                    ? 2
+                    : 1,
               estimated: sled ? estimated : undefined,
             };
             if (edit) {
@@ -261,6 +278,12 @@ export function Logger({
             save();
           }}
         >
+          {edit && edit.mode === undefined && (
+            <p>
+              Legacy entry · Confirm the resistance method before saving. The
+              original load had no explicit method.
+            </p>
+          )}
           {showMode && (
             <label className="full">
               Resistance mode
@@ -380,7 +403,13 @@ export function Logger({
                         ? 1
                         : "any"
                     }
-                    placeholder={!timed && !reps ? "0" : undefined}
+                    placeholder={
+                      k === "empty sled lb"
+                        ? "Unknown"
+                        : !timed && !functional && !reps
+                          ? "0"
+                          : undefined
+                    }
                   />
                   {quick && control(1)}
                 </div>
@@ -469,14 +498,15 @@ export function rebuildRecords(d: Data) {
       l.mode,
       l.implements,
     ]);
-    const kg = load(l) / pounds;
-    if (kg > (best.get(scope) ?? 0)) {
-      best.set(scope, kg);
+    const amount = l.mode === 4 ? load(l) : load(l) / pounds;
+    if (amount > (best.get(scope) ?? 0)) {
+      best.set(scope, amount);
       d.records.push({
         id: previous.get(l.id) ?? id(),
         exercise: l.exercise,
         log: l.id,
-        weight: kg,
+        weight: l.mode === 4 ? 0 : amount,
+        selection: l.mode === 4 ? amount : undefined,
         scope,
       });
     }

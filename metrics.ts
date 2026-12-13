@@ -5,7 +5,8 @@ export const distance = (l: Log) =>
   Number(l.values["ft per trip"] || 0) * Number(l.values.trips || 0);
 export const load = (l: Log) =>
   Number(
-    l.values["added plates lb"] ||
+    l.values["stack selection"] ||
+      l.values["added plates lb"] ||
       l.values["lb per implement"] ||
       weight(l.values),
   );
@@ -46,6 +47,7 @@ export function progression(l: Log, target: string) {
     !reps ||
     !v.RIR ||
     +v.RIR < 3 ||
+    +v.RPE > 7 ||
     v.technique !== "Controlled" ||
     reps < upper ||
     !load(l) ||
@@ -99,4 +101,49 @@ export function functional(d: Data, sessions: Session[]) {
       (s) => s.circuit && s.circuit.completed >= s.circuit.target,
     ).length,
   };
+}
+
+// Compare like-for-like efforts, never inferred machine loads or legacy entries.
+export function progressNote(d: Data, l: Log) {
+  const v = l.values;
+  if (
+    l.mode === undefined ||
+    v.technique === "Needs practice" ||
+    (v.RIR && +v.RIR < 3) ||
+    (v.RPE && +v.RPE > 7)
+  )
+    return "";
+  const last = [...(l.method === 6 ? d.cardio : d.sets)]
+    .reverse()
+    .find(
+      (p) =>
+        p.session !== l.session &&
+        p.exercise === l.exercise &&
+        p.gym === l.gym &&
+        p.gear === l.gear &&
+        p.method === l.method &&
+        p.mode === l.mode &&
+        p.implements === l.implements &&
+        p.values.side === v.side,
+    );
+  if (!last) return "";
+  if (
+    v.technique === "Controlled" &&
+    last.values.technique === "Needs practice"
+  )
+    return "Improved control recorded.";
+  if (distance(l) > distance(last))
+    return "Longer route than your previous effort.";
+  const duration = (x: Log) =>
+    Number(x.values["duration sec"] || 0) + Number(x.values.min || 0) * 60;
+  if (v.RPE && duration(l) > duration(last))
+    return "Longer duration at a comfortable effort.";
+  if (
+    v.technique === "Controlled" &&
+    v.RIR &&
+    load(l) === load(last) &&
+    +v.reps > +last.values.reps
+  )
+    return "More controlled reps at the same load.";
+  return "";
 }

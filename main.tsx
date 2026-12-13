@@ -12,7 +12,7 @@ import { useState } from "react";
 import {
   Anvil,
   House,
-  Map,
+  Map as MapIcon,
   Dumbbell,
   History,
   ChartNoAxesColumn,
@@ -67,7 +67,16 @@ const date = (n: number) => new Date(n).toDateString();
 const details = (l: Log) =>
   Object.entries(l.values)
     .filter(([, v]) => v)
-    .map(([k, v]) => v + " " + k)
+    .map(
+      ([k, v]) =>
+        v +
+        " " +
+        (k === "lb" && l.mode === 4
+          ? "stack selection"
+          : k === "lb per dumbbell" && l.mode === 1
+            ? "lb (one dumbbell)"
+            : k),
+    )
     .join(" · ");
 const root = createRoot(document.getElementById("root")!);
 async function boot() {
@@ -154,6 +163,9 @@ function App({ d }: { d: Data }) {
         items: plan.map((i) => ({
           ...i,
           id: id(),
+          ...(d.gym !== "bartolo" && i.estimated
+            ? { distance: undefined, estimated: false }
+            : {}),
           round: i.circuit ? 0 : undefined,
         })),
       });
@@ -606,7 +618,7 @@ function App({ d }: { d: Data }) {
             {pages.map((name, i) => {
               const Icon = [
                 House,
-                Map,
+                MapIcon,
                 Dumbbell,
                 History,
                 ChartNoAxesColumn,
@@ -807,20 +819,23 @@ function App({ d }: { d: Data }) {
                   )
                   .reverse();
                 const bests = Array.from(
-                  new globalThis.Map(
+                  new Map(
                     d.records
                       .filter((r) => r.exercise === e.id)
                       .map((r) => [r.scope, r]),
                   ).values(),
                 );
                 const best = bests.at(-1);
+                const bestMode = logs.find((l) => l.id === best?.log)?.mode;
                 return history.length ? (
                   <details key={e.id}>
                     <summary>
                       {e.name}{" "}
                       {best && (
                         <>
-                          <Trophy /> {round(best.weight * pounds)} lb
+                          <Trophy />{" "}
+                          {round(best.selection ?? best.weight * pounds)}{" "}
+                          {bestMode === 4 ? "selection" : "lb"}
                           {logs.find((l) => l.id === best.log)?.mode === 0
                             ? " each"
                             : ""}
@@ -840,7 +855,7 @@ function App({ d }: { d: Data }) {
                           {l.mode === undefined
                             ? "Legacy · unspecified"
                             : modes[l.mode]}{" "}
-                          · {round(r.weight * pounds)}{" "}
+                          · {round(r.selection ?? r.weight * pounds)}{" "}
                           {l.mode === 4 ? "selection" : "lb"}
                         </p>
                       );

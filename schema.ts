@@ -149,6 +149,7 @@ const schema = z.object({
       log: key,
       weight: num,
       scope: key.optional(),
+      selection: num.optional(),
     }),
   ),
 });
@@ -230,6 +231,7 @@ export function validate(raw: unknown) {
     const fields = [
       ...fieldsFor(exercise),
       ...extraFields,
+      "stack selection",
       "lb",
       "lb per dumbbell",
     ];
@@ -264,6 +266,16 @@ export function validate(raw: unknown) {
     const e = ex.get(l.exercise)!;
     const type = e.type;
     check(type >= 3 === cardio.has(l));
+    if (l.method !== undefined) {
+      check(
+        l.method === tracking(e) &&
+          l.mode !== undefined &&
+          l.gear === e.gear &&
+          !!l.gym,
+      );
+      check((l.method === 8) === !!l.interval);
+      if (l.values.implements) check(+l.values.implements === l.implements);
+    }
     check(!l.gear || gear.has(l.gear));
     check(!l.gym || gyms.has(l.gym));
     check(!l.round || ref?.s.circuit?.roundIds?.includes(l.round));

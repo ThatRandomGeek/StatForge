@@ -1,4 +1,4 @@
-import { Photo, Guidance } from "./gym";
+import { Photo, Guidance, Disclosure } from "./gym";
 import { categories, modes, methods } from "./catalog";
 import { useState } from "react";
 import { id, types, type Data } from "./data";
@@ -131,7 +131,20 @@ const guides = [
 ];
 export const paired = (e: Exercise) =>
   e.gear === "1" &&
-  (e.pair ?? ["1", "2", "3", "4", "9", "13", "14", "21"].includes(e.id));
+  (e.pair ??
+    [
+      "1",
+      "2",
+      "3",
+      "4",
+      "9",
+      "13",
+      "14",
+      "21",
+      "front",
+      "farmer",
+      "hold",
+    ].includes(e.id));
 function guide(e: Exercise) {
   const [primary, secondary, cue, mistake] = guides[Number(e.id)] ?? [];
   return { primary, secondary, cue, mistake, ...e };
@@ -139,8 +152,7 @@ function guide(e: Exercise) {
 export function Guide({ d, e }: { d: Data; e: Exercise }) {
   const g = guide(e);
   return (
-    <details className="guide">
-      <summary>Form & equipment</summary>
+    <Disclosure className="guide" title="Form & equipment">
       <p>
         {d.equipment.find((x) => x.id === e.gear)?.name}{" "}
         {e.gear === "1" && (paired(e) ? "· pair" : "· single")} · Primary ·{" "}
@@ -151,7 +163,7 @@ export function Guide({ d, e }: { d: Data; e: Exercise }) {
       {g.image && <img src={g.image} alt={e.name + " reference"} />}
       <p>{g.cue || "No instructions saved."}</p>
       {g.mistake && <p>Avoid · {g.mistake}</p>}
-    </details>
+    </Disclosure>
   );
 }
 export function Library({ d, save }: Props) {
@@ -176,13 +188,39 @@ export function Library({ d, save }: Props) {
             return alert("Choose a unique name.");
           const method =
             f.get("method") === "" ? undefined : Number(f.get("method"));
+          const category = String(f.get("category"));
+          const selectedMethod =
+            method ??
+            (category === "Sled" || category === "Carry" ? 3 : undefined);
+          const gear = String(f.get("gear"));
+          const defaultMode =
+            category === "Sled"
+              ? 3
+              : category === "Carry"
+                ? 0
+                : method === 4
+                  ? 5
+                  : ["smith", "press", "belt"].includes(gear)
+                    ? 3
+                    : [
+                          "fray",
+                          "dual",
+                          "lat",
+                          "row",
+                          "curl",
+                          "extension",
+                        ].includes(gear)
+                      ? 4
+                      : gear === "ez"
+                        ? 2
+                        : undefined;
           d.exercises.push({
             id: id(),
             name,
-            method,
-            mode: f.get("mode") === "" ? undefined : Number(f.get("mode")),
-            category: String(f.get("category")),
-            gear: String(f.get("gear")),
+            method: selectedMethod,
+            mode: f.get("mode") === "" ? defaultMode : Number(f.get("mode")),
+            category,
+            gear,
             type:
               method === 5 || method === 8
                 ? 1
@@ -306,7 +344,9 @@ export function Library({ d, save }: Props) {
           const g = guide(e);
           return (
             !!e.archived === archive &&
-            e.name.toLowerCase().includes(q.toLowerCase()) &&
+            (e.name + (e.id === "18" ? " walking" : ""))
+              .toLowerCase()
+              .includes(q.toLowerCase()) &&
             (!muscle || [g.primary, g.secondary].includes(muscle)) &&
             (!gear || gear === e.gear) &&
             (!type || type === String(e.type))
@@ -314,10 +354,10 @@ export function Library({ d, save }: Props) {
         })
         .map((e) => (
           <article key={e.id}>
-            <strong>{e.name}</strong> · {types[e.type]}
+            <strong>{e.id === "18" ? "Treadmill walking" : e.name}</strong> ·{" "}
+            {types[e.type]}
             <Guide d={d} e={e} />
-            <details>
-              <summary>Edit guidance & image</summary>
+            <Disclosure title="Edit guidance & image">
               {!guides[Number(e.id)] && e.id.includes("-") && (
                 <>
                   <label>
@@ -430,7 +470,7 @@ export function Library({ d, save }: Props) {
                 />
               </label>
               <Photo target={e} save={save} />{" "}
-            </details>
+            </Disclosure>
             <button
               onClick={() => {
                 e.archived = !e.archived;

@@ -146,17 +146,21 @@ export function Gym({ d, save }: Props) {
         <button>Add equipment</button>
       </form>
       {d.equipment.map((g) => (
-        <details key={g.id}>
-          <summary>
-            {g.name} ·{" "}
-            {g.disabled
-              ? "Disabled"
-              : g.unverified
-                ? "Unverified"
-                : g.gyms?.includes(d.gym)
-                  ? "Available"
-                  : "Unavailable"}
-          </summary>
+        <Disclosure
+          key={g.id}
+          title={
+            <>
+              {g.name} ·{" "}
+              {g.disabled
+                ? "Disabled"
+                : g.unverified
+                  ? "Unverified"
+                  : g.gyms?.includes(d.gym)
+                    ? "Available"
+                    : "Unavailable"}
+            </>
+          }
+        >
           <label>
             Equipment name
             <input
@@ -203,7 +207,7 @@ export function Gym({ d, save }: Props) {
             Disabled in all gyms
           </label>
           <Photo target={g} save={save} />
-        </details>
+        </Disclosure>
       ))}
     </section>
   );
@@ -244,5 +248,27 @@ export function Guidance({ d, e }: { d: Props["d"]; e: Exercise }) {
               : "Bodyweight variation or rest")}
       </p>
     </>
+  );
+}
+
+// Large catalogs should not instantiate every editor and decode all images on first paint.
+export function Disclosure({
+  title,
+  children,
+  className,
+}: {
+  title: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  const [expanded, set] = useState(false);
+  return (
+    <details
+      className={className}
+      onToggle={(ev) => set(ev.currentTarget.open)}
+    >
+      <summary>{title}</summary>
+      {expanded && children}
+    </details>
   );
 }

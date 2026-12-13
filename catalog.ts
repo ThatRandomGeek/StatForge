@@ -570,6 +570,11 @@ export const tracking = (e: Exercise) =>
   e.method ??
   (e.type >= 3 ? 6 : e.type === 1 ? 5 : resistance(e) === 5 ? 4 : 0);
 export function safety(e: Exercise) {
+  if (e.id === "slam")
+    return "Do not attempt without permission, a suitable non-rebounding ball and a clear area.";
+  if (e.id === "rotate" || e.id === "ballchop")
+    return "Use a light ball and a small pain-free range. Move slowly without releasing the ball.";
+
   if (e.category === "Sled")
     return "Check a clear lane, footing and secure plates. Start unloaded. Pull only with a rated attachment and clear path.";
   if (e.category === "Carry")
