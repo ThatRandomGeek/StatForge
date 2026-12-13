@@ -595,12 +595,12 @@ export function safety(e: Exercise) {
 }
 const plans = [
   "0:1:5 1:2:10–15 2:2:10–15 fly:2:12–20 triceps:2:12–20 farmer:2:easy 18:1:15 7:1:5",
-  "0:1:5 pulldown:2:10–15 cablerow:2:10–15 preach:2:12–20 face:2:12–20 farmer:2:easy suitcase:2:each-side 7:1:5",
+  "0:1:5 pulldown:2:10–15 cablerow:2:10–15 preach:2:12–20 face:2:12–20 farmer:2:easy suitcase:2:easy 7:1:5",
   "0:1:5 push:2:light legpress:2:10–15 legcurl:2:12–20 legext:2:12–20 18:1:10 7:1:5",
   "18:1:20 pallof:2:10–15 bird:2:10 20:2:10 side:2:0.25 mobility:1:10",
   "",
   "0:1:5 13:2:10–15 cablerow:2:10–15 1:2:10–15 lateral:2:12–20 ballcarry:2:light 18:1:15 7:1:5",
-  "push:1:light farmer:1:easy ballsquat:1:10 pallof:1:10 suitcase:2:each-side recovery:1:2 18:1:10",
+  "push:1:light farmer:1:easy ballsquat:1:10 pallof:1:10 suitcase:2:easy recovery:1:2 18:1:10",
 ];
 export function install(d: Data) {
   if (d.version === "0.1.2") return;

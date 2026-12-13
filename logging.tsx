@@ -329,6 +329,7 @@ export function Logger({
                   Side
                   <select
                     required
+                    aria-label="Side"
                     value={draft.side ?? ""}
                     onChange={(ev) => change(k, ev.target.value)}
                   >
