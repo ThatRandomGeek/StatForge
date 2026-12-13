@@ -1,3 +1,5 @@
+import { migrate, type Data } from "./schema";
+export type { Data, Entry, Log, Session } from "./schema";
 import { openDB } from "idb";
 export const id = () => crypto.randomUUID();
 export const types = [
@@ -7,32 +9,7 @@ export const types = [
   "Treadmill",
   "StairMaster",
 ];
-export type Entry = {
-  id: string;
-  exercise: string;
-  count: number;
-  target: string;
-  skip?: boolean;
-  draft?: Values;
-};
-export type Values = Record<string, string>;
-export type Log = {
-  id: string;
-  session: string;
-  item: string;
-  exercise: string;
-  values: Values;
-};
-export type Session = {
-  id: string;
-  name: string;
-  start: number;
-  elapsed: number;
-  running: number;
-  end: number;
-  items: Entry[];
-  rest: number;
-};
+import type { Entry } from "./schema";
 const equipment = [
   "Bodyweight",
   "Dumbbells",
@@ -106,19 +83,13 @@ const seed = {
   exercises,
   routines,
   routineExercises,
-  sessions: [] as Session[],
-  sets: [] as Log[],
-  cardio: [] as Log[],
-  measurements: [] as { id: string; date: number; kg: number }[],
-  records: [] as {
-    id: string;
-    exercise: string;
-    log: string;
-    weight: number;
-  }[],
+  sessions: [],
+  sets: [],
+  cardio: [],
+  measurements: [],
+  records: [],
   seconds: 90,
 };
-export type Data = typeof seed;
 export interface StorageAdapter {
   load(): Promise<Data>;
   save(data: Data): Promise<void>;
@@ -130,7 +101,7 @@ const database = openDB("statforge", 1, {
 });
 export const local: StorageAdapter = {
   async load() {
-    return (await database).get("state", "v1").then((v) => v ?? seed);
+    return (await database).get("state", "v1").then((v) => migrate(v ?? seed));
   },
   async save(data) {
     await (await database).put("state", data, "v1");

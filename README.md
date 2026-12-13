@@ -1,4 +1,4 @@
-# StatForge v0.1.0
+# StatForge v0.1.1
 
 A mobile-first personal workout tracker built with React, Vite and TypeScript. The campaign follows the device's local Sunday–Saturday week.
 
@@ -6,7 +6,11 @@ A mobile-first personal workout tracker built with React, Vite and TypeScript. T
 
 Select Sunday on Home to preview the eight-exercise chest and triceps session. Use Edit plan to change sets, reps, minutes or rest days. These are recurring templates. The 60-minute target includes transitions and rests. Mark confirmed equipment in Settings and replace unavailable exercises. The checklist is advisory.
 
-Start workout copies the selected plan. Use kg **per dumbbell**, minutes and metric cardio units. The final cardio block defaults to treadmill with a Use StairMaster option. Log each set, undo mistakes before finishing and finish whenever ready. Fewer sets and extra rest days carry no penalty. Pause stops session time. The rest countdown uses wall time.
+Start workout copies the selected plan. Expand **Form & equipment** during training for cues. Settings includes exercise search, filters, custom exercise creation, guidance editing and local PNG, JPEG or WebP references up to 1 MB each. Archived movements are hidden from pickers and remain in saved plans and history. Replace a movement before logging it, or add another exercise to continue after logging sets.
+
+Enter pounds **per dumbbell**. Use the − and + buttons or type directly. The next set starts with the previous values. Leave external load blank or enter zero for bodyweight. Logging settings controls the weight step (5 lb initially), automatic rest and timer presets. Rest uses a persisted deadline and refreshes on return from background. Optional vibration requires browser support and a visible app. No lock-screen alerts are guaranteed.
+
+Finish at any time. History opens the new summary, where notes and set corrections are saved locally. Volume sums external pounds × reps × implements. A paired press uses two dumbbells, a goblet squat uses one, and rows add the reps from both sides. Mark custom paired lifts at creation. Cardio uses minutes and kilometres. Personal records use the heaviest individual load per exercise. Stats shows the Character Sheet with distinct training days over the last 28 days and optional measurement changes since the first reading.
 
 ## Development and verification
 
@@ -22,6 +26,10 @@ Run `npm run lint` and `npx playwright install chromium` followed by `npm test`.
 
 ## Storage and limits
 
-IndexedDB holds separate entity collections in one atomic v1 snapshot behind the StorageAdapter interface in data.ts. IDs link session items, sets, cardio and weight records. Measurements have a reserved collection only. A future Sheets adapter needs authentication and conflict handling. No sync or account is configured.
+The app upgrades the existing IndexedDB state in place, retaining IDs, kilogram log entries, active sessions and records. New entries use pounds. Record weights remain kilograms internally. The StorageAdapter interface remains local only. No account, Google authentication or live sync is configured.
 
-Use one tab and one device at a time. Clearing browser data, eviction or switching origins can make local history unavailable. Settings exports completed workouts as CSV (session and detail rows) or all local data as JSON. Keep exports private. There is no import or completed-session editor. Personal records track maximum logged load per exercise. Equipment photos and advanced game mechanics are deferred.
+Use one tab at a time. Clearing browser data, eviction or switching origins can make local history unavailable. Before an upgrade or restore, use **Settings → Export JSON**. The versioned backup includes notes, measurements, drafts and images. Keep it private. CSV is for completed workout analysis.
+
+**Restore JSON backup** accepts the original unversioned v0.1.0 export and v0.1.1 JSON. Check the record counts before confirming. Restore replaces the entire local snapshot in one IndexedDB transaction and reloads the app. Invalid references, duplicate IDs and unsupported versions are rejected. Repeated restores replace the same data without appending copies.
+
+The free Netlify configuration is unchanged. SF-BUG-001 reserves space for detected external fixed Netlify badges and iPhone safe areas. Verify the real branding overlay and physical phone behavior on an approved preview.
