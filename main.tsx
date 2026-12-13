@@ -87,7 +87,7 @@ function App({ d }: { d: Data }) {
   const [finished, show] = useState("");
   function save() {
     render();
-    local.save(structuredClone(d)).then(
+    local.save(d).then(
       () => fail(false),
       () => fail(true),
     );

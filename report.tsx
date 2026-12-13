@@ -1,3 +1,4 @@
+import { stamp } from "./metadata";
 import { useState } from "react";
 import { id, local, type Session, type Data } from "./data";
 import { paired, type Props } from "./library";
@@ -236,6 +237,7 @@ export function Restore() {
               )
                 return;
               try {
+                stamp(preview, true);
                 await local.save(preview);
                 location.reload();
               } catch {

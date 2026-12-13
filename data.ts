@@ -1,3 +1,4 @@
+import { stamp } from "./metadata";
 import { migrate, type Data } from "./schema";
 export type { Data, Entry, Log, Session } from "./schema";
 import { openDB } from "idb";
@@ -101,10 +102,16 @@ const database = openDB("statforge", 1, {
 });
 export const local: StorageAdapter = {
   async load() {
-    return (await database).get("state", "v1").then((v) => migrate(v ?? seed));
+    return (await database).get("state", "v1").then((v) => {
+      const d = migrate(v ?? seed);
+      stamp(d, true);
+      return d;
+    });
   },
   async save(data) {
-    await (await database).put("state", data, "v1");
+    stamp(data);
+    const snapshot = structuredClone(data);
+    await (await database).put("state", snapshot, "v1");
   },
 };
 export function download(d: Data, json: boolean) {
