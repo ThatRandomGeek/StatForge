@@ -33,7 +33,7 @@ test("recover and complete offline", async ({ page: p, context }) => {
   await p.getByLabel("min", { exact: true }).first().fill("5");
   await click("Log time");
   await p.getByLabel("reps", { exact: true }).first().fill("9");
-  await p.getByLabel("kg per dumbbell").first().fill("12");
+  await p.getByLabel("lb per dumbbell", { exact: true }).first().fill("12");
   await click("Log set");
   await click("Pause");
   await expect(p.getByText(/9 reps/)).toBeVisible();
@@ -43,15 +43,15 @@ test("recover and complete offline", async ({ page: p, context }) => {
   await click("Resume");
   p.on("dialog", (dialog) => dialog.accept());
   await click("Finish");
-  await p.locator("summary").click();
-  await expect(p.getByText(/5 min/)).toBeVisible();
+  await expect(p.getByText("Workout Summary")).toBeVisible();
+  await expect(p.getByText(/✓ 1 · 5 min/)).toBeVisible();
   await p.reload();
   await click("Sunday");
   await expect(p.getByText("55 min", { exact: false }).first()).toBeVisible();
   await click("History");
   await expect(p.locator("summary")).toHaveCount(1);
   await click("Stats");
-  await expect(p.getByText(/12 kg each/)).toBeVisible();
+  await expect(p.getByText(/12 lb each/)).toBeVisible();
   await click("Settings");
   for (const ext of ["CSV", "JSON"]) {
     const download = p.waitForEvent("download");
@@ -62,7 +62,7 @@ test("recover and complete offline", async ({ page: p, context }) => {
       expect(data.sessions).toHaveLength(1);
       expect(data.cardio[0].values.min).toBe("5");
       expect(data.sets[0].values.reps).toBe("9");
-    } else expect(contents).toContain("kg per dumbbell=12");
+    } else expect(contents).toContain("lb per dumbbell=12");
   }
 });
 test("recover draft inputs, switch cardio and log each side", async ({
@@ -85,8 +85,8 @@ test("recover draft inputs, switch cardio and log each side", async ({
   await p
     .getByLabel("+ Add exercise")
     .selectOption({ label: "One-arm dumbbell row" });
-  await p.getByLabel("left reps").fill("8");
-  await p.getByLabel("right reps").fill("9");
+  await p.getByLabel("left reps", { exact: true }).fill("8");
+  await p.getByLabel("right reps", { exact: true }).fill("9");
   await p.locator("article").last().getByText("Log set").click();
   await expect(p.getByText(/8 left reps/)).toBeVisible();
 });

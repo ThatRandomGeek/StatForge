@@ -1,6 +1,10 @@
+import { Library, Guide } from "./library";
+import { Logger, Rest, useDeadline, rebuildRecords } from "./logging";
+import { Restore, Summary, Character, round } from "./report";
+import { pounds, fieldsFor } from "./schema";
 import "./navigation";
 import { createRoot } from "react-dom/client";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import {
   Anvil,
   House,
@@ -23,7 +27,6 @@ import {
 } from "lucide-react";
 import {
   local,
-  types,
   id,
   entry,
   download,
@@ -80,12 +83,8 @@ function App({ d }: { d: Data }) {
     [, tick] = useState(0),
     [error, fail] = useState(false);
   const render = () => tick((t) => t + 1);
-  useEffect(() => {
-    if (active) {
-      const t = setInterval(render, 1000);
-      return () => clearInterval(t);
-    }
-  }, [active]);
+  useDeadline(active, d.buzz);
+  const [finished, show] = useState("");
   function save() {
     render();
     local.save(structuredClone(d)).then(
@@ -135,20 +134,9 @@ function App({ d }: { d: Data }) {
     s.running = 0;
     s.end = Date.now();
     s.items.forEach((i) => delete i.draft);
-    for (const l of d.sets.filter((l) => l.session === s.id)) {
-      const weight = Number(l.values.kg || l.values["kg per dumbbell"]);
-      if (
-        weight >
-        Math.max(
-          0,
-          ...d.records
-            .filter((r) => r.exercise === l.exercise)
-            .map((r) => r.weight),
-        )
-      )
-        d.records.push({ id: id(), log: l.id, exercise: l.exercise, weight });
-    }
+    rebuildRecords(d);
     save();
+    show(s.id);
     go(3);
   }
   const calendar = (
@@ -204,11 +192,13 @@ function App({ d }: { d: Data }) {
         <option disabled value="">
           {label}
         </option>
-        {d.exercises.map((e) => (
-          <option key={e.id} value={e.id}>
-            {e.name}
-          </option>
-        ))}
+        {d.exercises
+          .filter((e) => !e.archived)
+          .map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.name}
+            </option>
+          ))}
       </select>
     );
   }
@@ -219,17 +209,7 @@ function App({ d }: { d: Data }) {
       logs.some((l) => l.session === s.id && l.exercise === e.id),
     );
     const current = logs.filter((l) => l.item === i.id);
-    const fields =
-      e.type === 3
-        ? ["min", "km/h", "incline %", "km"]
-        : e.type === 4
-          ? ["min", "level", "floors"]
-          : e.type === 1
-            ? ["min"]
-            : [
-                ...(e.type === 2 ? ["left reps", "right reps"] : ["reps"]),
-                e.gear === "1" ? "kg per dumbbell" : "kg",
-              ];
+    const fields = fieldsFor(e);
     const timed = fields[0] === "min";
     const editable = mode === "edit";
     return (
@@ -280,6 +260,7 @@ function App({ d }: { d: Data }) {
         )}
         {mode === "log" && (
           <>
+            <Guide e={e} d={d} />
             {i.exercise === "6" && !current.length && (
               <button
                 onClick={() => {
@@ -300,72 +281,16 @@ function App({ d }: { d: Data }) {
                   .join(" / ")}
               </p>
             )}
-            {current.map((l, j) => (
-              <p key={l.id}>
-                ✓ {j + 1} · {details(l)}{" "}
-                <button
-                  onClick={() => {
-                    d.sets = d.sets.filter((x) => x !== l);
-                    d.cardio = d.cardio.filter((x) => x !== l);
-                    save();
-                  }}
-                >
-                  Undo
-                </button>
-              </p>
-            ))}
-            {!i.skip && (
-              <form
-                key={e.id}
-                onSubmit={(ev) => {
-                  ev.preventDefault();
-                  const values = Object.fromEntries(
-                    fields.map((k) => [
-                      k,
-                      new FormData(ev.currentTarget).get(k) as string,
-                    ]),
-                  );
-                  const s = active!;
-                  (e.type >= 3 ? d.cardio : d.sets).push({
-                    id: id(),
-                    session: s.id,
-                    item: i.id,
-                    exercise: e.id,
-                    values,
-                  });
-                  if (!timed) s.rest = Date.now() + 1000 * d.seconds;
-                  delete i.draft;
-                  ev.currentTarget.reset();
-                  save();
-                }}
-              >
-                {fields.map((k, j) => (
-                  <label key={k}>
-                    {k}
-                    <input
-                      name={k}
-                      value={i.draft?.[k] ?? ""}
-                      onChange={(ev) => {
-                        i.draft = { ...i.draft, [k]: ev.target.value };
-                        save();
-                      }}
-                      type="number"
-                      inputMode="decimal"
-                      required={j === 0 || k === "right reps"}
-                      min={k.includes("reps") ? 1 : j === 0 ? 0.01 : 0}
-                      step={k.includes("reps") ? 1 : "any"}
-                    />
-                  </label>
-                ))}
-                <button className="gold">
-                  {current.length >= i.count
-                    ? "Add extra set"
-                    : timed
-                      ? "Log time"
-                      : "Log set"}
-                </button>
-              </form>
-            )}
+            <Logger
+              key={e.id}
+              d={d}
+              save={save}
+              s={active!}
+              i={i}
+              current={current}
+              fields={fields}
+              details={details}
+            />
           </>
         )}
         {mode !== "view" && !current.length && (
@@ -516,21 +441,7 @@ function App({ d }: { d: Data }) {
       </p>
     </section>
   );
-  const rest = (
-    <label>
-      Rest timer (seconds)
-      <input
-        type="number"
-        min="0"
-        value={d.seconds || ""}
-        placeholder="0"
-        onChange={(ev) => {
-          d.seconds = Math.max(0, +ev.target.value);
-          save();
-        }}
-      />
-    </label>
-  );
+  const rest = <Rest d={d} save={save} />;
   return (
     <>
       <header>
@@ -560,7 +471,7 @@ function App({ d }: { d: Data }) {
               );
             })}
           </nav>
-          <small>v0.1.0</small>
+          <small>v0.1.1</small>
         </div>
       </header>
       <main>
@@ -626,20 +537,38 @@ function App({ d }: { d: Data }) {
                   <button className="gold" onClick={() => finish(active)}>
                     Finish
                   </button>
-                  {active.rest > Date.now() && (
+                </div>
+                {active.rest > Date.now() && (
+                  <div className="actions">
+                    <strong>
+                      Rest {Math.ceil((active.rest - Date.now()) / 1000)}s
+                    </strong>
+                    <button
+                      onClick={() => {
+                        active.rest += 30000;
+                        save();
+                      }}
+                    >
+                      +30s
+                    </button>
                     <button
                       onClick={() => {
                         active.rest = 0;
                         save();
                       }}
                     >
-                      Rest {Math.ceil((active.rest - Date.now()) / 1000)}s ×
+                      Skip rest
                     </button>
-                  )}
-                </div>
+                  </div>
+                )}
               </section>
               <section>
-                {rest}
+                <details>
+                  <summary>
+                    Logging settings · {d.auto ? d.seconds + "s" : "rest off"}
+                  </summary>
+                  {rest}
+                </details>
                 <p>Log as many sets as feel right. Finish early at any time.</p>
                 <fieldset disabled={!active.running}>
                   {active.items.map((i, n) => item(i, n, "log"))}
@@ -652,19 +581,30 @@ function App({ d }: { d: Data }) {
           <section>
             {!done.length && "No workouts completed yet."}
             {done.map((s) => (
-              <details key={s.id}>
+              <details
+                key={s.id}
+                open={finished === s.id}
+                onToggle={(ev) => {
+                  if (!ev.currentTarget.open && finished === s.id) show("");
+                }}
+              >
                 <summary>
                   {s.name} · {date(s.end)} · {clock(s.elapsed)}
                 </summary>
+                <Summary s={s} d={d} save={save} duration={clock(s.elapsed)} />
                 {s.items.map((i) => (
                   <article key={i.id}>
                     {exercise(i.exercise).name}
                     {i.skip ? " · Skipped" : ""}
-                    {logs
-                      .filter((l) => l.item === i.id)
-                      .map((l) => (
-                        <p key={l.id}>{details(l)}</p>
-                      ))}
+                    <Logger
+                      d={d}
+                      save={save}
+                      s={s}
+                      i={i}
+                      fields={fieldsFor(exercise(i.exercise))}
+                      current={logs.filter((l) => l.item === i.id)}
+                      details={details}
+                    />
                   </article>
                 ))}
               </details>
@@ -673,6 +613,7 @@ function App({ d }: { d: Data }) {
         )}
         {page === 4 && (
           <>
+            <Character d={d} save={save} />
             {progress}
             <section>
               <h2>All Time</h2>
@@ -705,7 +646,7 @@ function App({ d }: { d: Data }) {
                       {e.name}{" "}
                       {best && (
                         <>
-                          <Trophy /> {best.weight} kg
+                          <Trophy /> {round(best.weight * pounds)} lb
                           {e.gear === "1" ? " each" : ""}
                         </>
                       )}
@@ -734,6 +675,7 @@ function App({ d }: { d: Data }) {
                 <button onClick={() => download(d, false)}>Export CSV</button>
                 <button onClick={() => download(d, true)}>Export JSON</button>
               </div>
+              <Restore />
             </section>
             <section>
               <h2>Equipment</h2>
@@ -767,45 +709,7 @@ function App({ d }: { d: Data }) {
                 <button>Add equipment</button>
               </form>
             </section>
-            <section>
-              <h2>Exercise Library</h2>
-              <form
-                onSubmit={(ev) => {
-                  ev.preventDefault();
-                  const f = new FormData(ev.currentTarget);
-                  d.exercises.push({
-                    id: id(),
-                    name: String(f.get("exercise")),
-                    gear: String(f.get("equipment")),
-                    type: Number(f.get("type")),
-                  });
-                  save();
-                  ev.currentTarget.reset();
-                }}
-              >
-                <input required name="exercise" placeholder="Exercise name" />
-                <select aria-label="Equipment" name="equipment">
-                  {d.equipment.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {g.name}
-                    </option>
-                  ))}
-                </select>
-                <select aria-label="Tracking type" name="type">
-                  {types.map((t, i) => (
-                    <option key={t} value={i}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
-                <button>Add exercise</button>
-              </form>
-              {d.exercises.map((e) => (
-                <article key={e.id}>
-                  {e.name} · {d.equipment.find((g) => g.id === e.gear)?.name}
-                </article>
-              ))}
-            </section>
+            <Library d={d} save={save} />
           </>
         )}
       </main>
