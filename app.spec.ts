@@ -71,6 +71,8 @@ test("recover draft inputs, switch cardio and log each side", async ({
   const click = (name: string) =>
     p.getByRole("button", { name, exact: true }).first().click();
   await p.goto("/");
+  await click("Campaign");
+  await p.getByLabel("Select campaign").selectOption("original");
   await click("Sunday");
   await click("Start workout");
   await click("Use StairMaster");

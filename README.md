@@ -1,16 +1,18 @@
-# StatForge v0.1.1
+# StatForge v0.1.2
 
 A mobile-first personal workout tracker built with React, Vite and TypeScript. The campaign follows the device's local Sunday–Saturday week.
 
 ## Start training
 
-Select Sunday on Home to preview the eight-exercise chest and triceps session. Use Edit plan to change sets, reps, minutes or rest days. These are recurring templates. The 60-minute target includes transitions and rests. Mark confirmed equipment in Settings and replace unavailable exercises. The checklist is advisory.
+**The Functional Forge** is the default six-day campaign. Open Campaign to select the original week, change targets, add or substitute movements, or mark Wednesday as optional rest. Thursday is scheduled recovery. Aim for about an hour, moderate loads, controlled repetitions and 3–4 reps in reserve. Take extra breaks or finish early. Suggestions require a controlled set at the top of the rep range with at least three reps left. No resistance is increased automatically.
 
-Start workout copies the selected plan. Expand **Form & equipment** during training for cues. Settings includes exercise search, filters, custom exercise creation, guidance editing and local PNG, JPEG or WebP references up to 1 MB each. Archived movements are hidden from pickers and remain in saved plans and history. Replace a movement before logging it, or add another exercise to continue after logging sets.
+Settings → Gym profile manages Bartolo Forte and additional gyms. Assign and verify equipment before use. Disabled items are excluded from future sessions. Cable ropes are separate from sled attachments. Unverified platforms, sled pulls, backward drags and slams are excluded from the schedule. Slams need a suitable ball and gym permission. Add your own images via the equipment or exercise editor. PNG, WebP and JPEG files up to 16 MB are resized to at most 960 px and stored locally as JPEG. Replace or remove them there. Backups include images.
 
-Enter pounds **per dumbbell**. Use the − and + buttons or type directly. The next set starts with the previous values. Leave external load blank or enter zero for bodyweight. Logging settings controls the weight step (5 lb initially), automatic rest and timer presets. Rest uses a persisted deadline and refreshes on return from background. Optional vibration requires browser support and a visible app. No lock-screen alerts are guaranteed.
+Train copies the plan. Check Form & equipment and the selected resistance mode before logging. A paired dumbbell press counts two implements, the overhead triceps extension one. Machine selections and assistance stay out of known-load volume. Plate-only volume uses added plates and excludes unknown base resistance. Personal records are grouped by gym, exercise, equipment, resistance method and implement count. Historic logs retain the original source values. Use History to review the summary, notes or set corrections.
 
-Finish at any time. History opens the new summary, where notes and set corrections are saved locally. Volume sums external pounds × reps × implements. A paired press uses two dumbbells, a goblet squat uses one, and rows add the reps from both sides. Mark custom paired lifts at creation. Cardio uses minutes and kilometres. Personal records use the heaviest individual load per exercise. Stats shows the Character Sheet with distinct training days over the last 28 days and optional measurement changes since the first reading.
+The sled lane defaults to an estimated 30 ft in Bartolo Forte. Enter actual feet per trip and clear Estimated lane length when measured. Leave an unknown empty sled blank. Log each suitcase side separately. Distance is trip length × trips, independent of implement count. Longest carry means greatest total distance in one effort. Conditioning minutes use logged effort duration and complete work/recovery intervals. Cardio uses minutes and kilometres.
+
+Saturday starts with two comfortable circuit rounds. Log or skip each station, then use Complete round. The next round copies the current station choices. Extra rounds are optional. Pause and resume from Train. Rest uses a saved absolute deadline. Optional foreground vibration depends on browser support and does not promise background delivery.
 
 ## Development and verification
 
@@ -26,10 +28,10 @@ Run `npm run lint` and `npx playwright install chromium` followed by `npm test`.
 
 ## Storage and limits
 
-The app upgrades the existing IndexedDB state in place, retaining IDs, kilogram log entries, active sessions and records. New entries use pounds. Record weights remain kilograms internally. The StorageAdapter interface remains local only. No account, Google authentication or live sync is configured.
+The app upgrades the existing IndexedDB state in place, retaining IDs, kilogram log entries, active sessions and records. New entries use pounds. Legacy record weights remain kilograms internally. See [SYNC.md](SYNC.md) for the migration, change metadata and proposed Google Sheets tables. The StorageAdapter interface remains local only. No account, Google authentication or live sync is configured.
 
 Use one tab at a time. Clearing browser data, eviction or switching origins can make local history unavailable. Before an upgrade or restore, use **Settings → Export JSON**. The versioned backup includes notes, measurements, drafts and images. Keep it private. CSV is for completed workout analysis.
 
-**Restore JSON backup** accepts the original unversioned v0.1.0 export and v0.1.1 JSON. Check the record counts before confirming. Restore replaces the entire local snapshot in one IndexedDB transaction and reloads the app. Invalid references, duplicate IDs and unsupported versions are rejected. Repeated restores replace the same data without appending copies.
+**Restore JSON backup** accepts the original unversioned v0.1.0 export and v0.1.1 or v0.1.2 JSON. Check the record counts before confirming. Restore replaces the entire local snapshot in one IndexedDB transaction and reloads the app. Invalid references, duplicate IDs and unsupported versions are rejected. Repeated restores replace the same data without appending copies.
 
 The free Netlify configuration is unchanged. SF-BUG-001 reserves space for detected external fixed Netlify badges and iPhone safe areas. Verify the real branding overlay and physical phone behavior on an approved preview.
