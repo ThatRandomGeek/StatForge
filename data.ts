@@ -1,3 +1,5 @@
+import { distance, external } from "./metrics";
+import { modes, methods } from "./catalog";
 import { stamp } from "./metadata";
 import { migrate, type Data } from "./schema";
 export type { Data, Entry, Log, Session } from "./schema";
@@ -131,6 +133,20 @@ export function download(d: Data, json: boolean) {
       "Log ID",
       "Set details",
       "Equipment",
+      "Exercise ID",
+      "Equipment ID",
+      "Gym ID",
+      "Method",
+      "Resistance",
+      "Implements",
+      "Known external lb",
+      "Total ft",
+      "Estimated",
+      "Circuit ID",
+      "Round ID",
+      "Interval ID",
+      "Rounds completed",
+      "Workout notes",
     ],
   ];
   for (const s of d.sessions.filter((s) => s.end)) {
@@ -140,7 +156,15 @@ export function download(d: Data, json: boolean) {
       new Date(s.start).toISOString(),
       String(Math.floor(s.elapsed / 1000)),
     ];
-    rows.push([...prefix, "", "", "", ""]);
+    rows.push([
+      ...prefix,
+      ...Array(13).fill(""),
+      s.circuit?.id ?? "",
+      "",
+      "",
+      String(s.circuit?.completed ?? ""),
+      s.notes ?? "",
+    ]);
     for (const l of [...d.sets, ...d.cardio].filter(
       (l) => l.session === s.id,
     )) {
@@ -152,7 +176,21 @@ export function download(d: Data, json: boolean) {
         Object.entries(l.values)
           .map(([k, v]) => k + "=" + v)
           .join(" | "),
-        d.equipment.find((g) => g.id === e.gear)!.name,
+        d.equipment.find((g) => g.id === (l.gear ?? e.gear))!.name,
+        e.id,
+        l.gear ?? e.gear,
+        l.gym ?? "",
+        l.method === undefined ? "Legacy" : methods[l.method],
+        l.mode === undefined ? "Unspecified" : modes[l.mode],
+        String(l.implements ?? ""),
+        String(external(l) ?? ""),
+        String(distance(l) || ""),
+        String(l.estimated ?? ""),
+        s.circuit?.id ?? "",
+        l.round ?? "",
+        l.interval ?? "",
+        "",
+        "",
       ]);
     }
   }

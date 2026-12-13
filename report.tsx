@@ -1,8 +1,9 @@
+import { external, functional } from "./metrics";
 import { stamp } from "./metadata";
 import { useState } from "react";
 import { id, local, type Session, type Data } from "./data";
-import { paired, type Props } from "./library";
-import { pounds, validate, weight } from "./schema";
+import { type Props } from "./library";
+import { pounds, validate } from "./schema";
 export const round = (n: number) => +n.toFixed(2);
 function totals(d: Data, sessions: Session[]) {
   const ids = new Set(sessions.map((s) => s.id));
@@ -19,16 +20,14 @@ function totals(d: Data, sessions: Session[]) {
         Number(v["left reps"] || 0) +
         Number(v["right reps"] || 0);
     reps += n;
-    volume +=
-      n *
-      weight(v) *
-      (paired(d.exercises.find((e) => e.id === l.exercise)!) ? 2 : 1);
+    volume += n * (external(l) ?? 0);
   }
   for (const { values: v } of cardio) {
     min += Number(v.min);
     km += Number(v.km || 0);
   }
   return {
+    uncertain: sets.some((l) => external(l) === null || l.mode === 3),
     reps,
     volume: round(volume),
     min: round(min),
@@ -49,19 +48,39 @@ export function Summary({
   return (
     <div className="report">
       <h2>Workout Summary</h2>
+      {s.circuit && (
+        <p>
+          {s.circuit.completed} of {s.circuit.target} rounds complete
+        </p>
+      )}
+      <FunctionalStats d={d} sessions={[s]} compact />
       <p>
         {duration} · {t.completed} exercises · {t.sets} sets
       </p>
       <p>
         {t.reps} reps · {t.volume} lb lifted
       </p>
+      {t.uncertain && (
+        <p>
+          Known load only · machine selections, assistance, unknown bases and
+          unspecified legacy loads excluded.
+        </p>
+      )}
       <p>
         Cardio · {t.min} min · {t.km} km
       </p>
       <p>
         Personal records ·{" "}
         {t.records
-          .map((r) => name(r.exercise) + " " + round(r.weight * pounds) + " lb")
+          .map(
+            (r) =>
+              name(r.exercise) +
+              " " +
+              round(r.weight * pounds) +
+              (d.sets.find((l) => l.id === r.log)?.mode === 4
+                ? " stack selection"
+                : " lb"),
+          )
           .join(", ") || "None"}
       </p>
       <p>
@@ -113,6 +132,7 @@ export function Character({ d, save }: Props) {
   return (
     <section>
       <h2>Character Sheet</h2>
+      <FunctionalStats d={d} sessions={done} />
       <p>
         <b>Strength</b>
         {t.sets} sets · {t.volume} lb lifted
@@ -251,5 +271,66 @@ export function Restore() {
         </div>
       )}
     </>
+  );
+}
+
+export function FunctionalStats({
+  d,
+  sessions,
+  compact = false,
+}: {
+  d: Data;
+  sessions: Session[];
+  compact?: boolean;
+}) {
+  const f = functional(d, sessions),
+    t = totals(d, sessions);
+  if (compact && !f.sledFt && !f.carryFt && !f.minutes) return null;
+  const rows = [
+    ["Sled distance", f.sledFt + " ft" + (f.estimated ? " est." : "")],
+    ["Sled sessions", f.sessions],
+    ["Heaviest plates", f.plates === null ? "—" : f.plates + " lb"],
+    ["Carry distance", f.carryFt + " ft"],
+    ["Longest carry set", f.longest + " ft"],
+    ["Conditioning", f.minutes + " min"],
+    ["Circuits finished", f.circuits],
+  ];
+  if (!compact) {
+    rows.push(
+      ["Cardio minutes", t.min],
+      ["Known volume", t.volume + " lb"],
+      [
+        "Training days",
+        new Set(sessions.map((s) => new Date(s.end).toDateString())).size,
+      ],
+    );
+    for (const [key, label] of [
+      ["lb", "Weight"],
+      ["waist", "Waist"],
+    ]) {
+      const v = [...d.measurements]
+        .sort((a, b) => a.date - b.date)
+        .map((m) =>
+          key === "lb" ? (m.lb ?? (m.kg && m.kg * pounds)) : m.waist,
+        )
+        .filter((n): n is number => !!n);
+      if (v.length)
+        rows.push([
+          label,
+          (v.length > 1 ? round(v[0]) + " → " : "") +
+            round(v.at(-1)!) +
+            (key === "lb" ? " lb" : " in"),
+        ]);
+    }
+  }
+  return (
+    <div className="metrics">
+      {rows.map(([label, value]) => (
+        <div key={label}>
+          <small>{label}</small>
+          <strong>{value}</strong>
+        </div>
+      ))}
+    </div>
   );
 }

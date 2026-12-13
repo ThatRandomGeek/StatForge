@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "lint": "eslint *.tsx data.ts schema.ts navigation.ts catalog.ts metadata.ts",
+    "lint": "eslint *.tsx data.ts schema.ts navigation.ts catalog.ts metadata.ts metrics.ts",
     "test": "npm run build && playwright test"
   },
   "dependencies": {
