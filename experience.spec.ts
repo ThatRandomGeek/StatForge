@@ -9,7 +9,7 @@ async function backup(p: Page) {
 }
 test.beforeEach(async ({ page: p }) => {
   await p.goto("/");
-  await p.getByText("v0.1.1").waitFor();
+  await p.getByText("v0.1.2").waitFor();
 });
 test("quick sets, edits, timer recovery and summary", async ({ page: p }) => {
   await p.setViewportSize({ width: 320, height: 660 });
@@ -102,7 +102,7 @@ test("measurement history and guarded restore", async ({ page: p }) => {
   await expect(p.getByText(/161 lb .*\+1 since first/)).toBeVisible();
   await click(p, "Settings");
   const data = await backup(p);
-  expect(data.version).toBe("0.1.1");
+  expect(data.version).toBe("0.1.2");
   const upload = (raw: unknown) =>
     p.getByLabel("Restore JSON backup").setInputFiles({
       name: "backup.json",
@@ -136,6 +136,12 @@ test("migrate unversioned v0.1.0 IndexedDB including active drafts and kg histor
   await click(p, "Settings");
   const d = await backup(p);
   for (const k of ["version", "increment", "auto", "buzz"]) delete d[k];
+  d.routines = d.routines.slice(0, 7);
+  d.routineExercises = d.routineExercises.filter(
+    (r: { routine: string }) => !r.routine.startsWith("forge-"),
+  );
+  d.equipment = d.equipment.slice(0, 5);
+  d.exercises = d.exercises.slice(0, 22);
   const item = { id: "bench", exercise: "1", count: 3, target: "10" };
   const session = {
     id: "old",

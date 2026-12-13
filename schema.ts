@@ -1,13 +1,33 @@
+import { install, tracking } from "./catalog";
 import { z } from "zod";
 const key = z.string().min(1),
   text = z.string(),
   num = z.number().nonnegative(),
   time = num.max(8640000000000000);
 const values = z.record(key, text);
+const circuit = z.object({
+  id: key,
+  target: num.int().positive(),
+  between: num,
+  roundRest: num,
+  completed: num.int(),
+  roundIds: z.array(key).optional(),
+});
+const image = text
+  .regex(/^data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/=]+$/)
+  .optional();
 const item = z.object({
+  mode: num.int().max(8).optional(),
   id: key,
   exercise: key,
   count: num.int(),
+  circuit: z.boolean().optional(),
+  round: num.int().optional(),
+  optional: z.boolean().optional(),
+  duration: text.optional(),
+  distance: text.optional(),
+  estimated: z.boolean().optional(),
+  load: text.optional(),
   target: text,
   skip: z.boolean().optional(),
   draft: values.optional(),
@@ -18,12 +38,25 @@ const log = z.object({
   item: key,
   exercise: key,
   values,
+  gear: key.optional(),
+  gym: key.optional(),
+  mode: num.int().max(8).optional(),
+  method: num.int().max(8).optional(),
+  implements: num.int().positive().optional(),
+  interval: key.optional(),
+  estimated: z.boolean().optional(),
+  round: key.optional(),
 });
 const exercise = z.object({
   id: key,
   name: text,
   gear: key,
   type: num.int().max(4),
+  category: text.optional(),
+  mode: num.int().max(8).optional(),
+  method: num.int().max(8).optional(),
+  alternative: text.optional(),
+  difficulty: text.optional(),
   primary: text.optional(),
   secondary: text.optional(),
   cue: text.optional(),
@@ -35,23 +68,57 @@ const exercise = z.object({
   pair: z.boolean().optional(),
 });
 const schema = z.object({
-  version: z.enum(["0.1.0", "0.1.1"]).default("0.1.1"),
+  version: z.enum(["0.1.0", "0.1.1", "0.1.2"]).default("0.1.1"),
   increment: z.number().positive().default(5),
   auto: z.boolean().default(true),
   buzz: z.boolean().default(false),
   seconds: num,
-  equipment: z.array(z.object({ id: key, name: text, available: z.boolean() })),
+  campaign: z.enum(["forge", "original"]).default("forge"),
+  gym: key.default("bartolo"),
+  gyms: z.array(z.object({ id: key, name: key })).default([]),
+  gearAliases: z.record(key, key).default({}),
+  metadata: z
+    .record(
+      key,
+      z.object({
+        createdAt: time,
+        updatedAt: time,
+        status: z.enum(["local", "pending", "synced"]),
+        deleted: z.boolean().optional(),
+      }),
+    )
+    .default({}),
+  equipment: z.array(
+    z.object({
+      id: key,
+      name: text,
+      available: z.boolean(),
+      gyms: z.array(key).optional(),
+      image,
+      disabled: z.boolean().optional(),
+      unverified: z.boolean().optional(),
+    }),
+  ),
   exercises: z.array(exercise),
   routines: z
     .array(
-      z.object({ id: key, name: text, rest: z.boolean(), minutes: z.number() }),
+      z.object({
+        id: key,
+        name: text,
+        circuit: circuit.optional(),
+        rest: z.boolean(),
+        minutes: z.number(),
+      }),
     )
-    .length(7),
+    .min(7),
   routineExercises: z.array(item.extend({ routine: key })),
   sessions: z.array(
     z.object({
       id: key,
       name: text,
+      circuit: circuit.optional(),
+      gym: key.optional(),
+      routine: key.optional(),
       start: time,
       end: time,
       elapsed: z.number(),
@@ -75,7 +142,16 @@ const schema = z.object({
       })
       .refine((m) => m.lb || m.kg || m.waist),
   ),
-  records: z.array(z.object({ id: key, exercise: key, log: key, weight: num })),
+  records: z.array(
+    z.object({
+      id: key,
+      exercise: key,
+      log: key,
+      weight: num,
+      scope: key.optional(),
+      selection: num.optional(),
+    }),
+  ),
 });
 export type Data = z.infer<typeof schema>;
 export type Exercise = z.infer<typeof exercise>;
@@ -91,7 +167,10 @@ export function weight(v: Log["values"]) {
 }
 export function migrate(raw: unknown): Data {
   const d = schema.parse(raw);
-  d.version = "0.1.1";
+  if (d.version !== "0.1.2" && d.routines.length !== 7)
+    throw Error("Unexpected campaign count");
+  install(d);
+  if (d.routines.length !== 14) throw Error("Incomplete campaigns");
   for (const s of d.sessions)
     for (const i of s.items) {
       const draft = i.draft;
@@ -120,6 +199,22 @@ export function validate(raw: unknown) {
     ex = unique(d.exercises),
     plans = unique(d.routines);
   unique(d.sessions);
+  const gyms = unique(d.gyms);
+  check(gyms.has(d.gym));
+  for (const g of d.equipment) check(g.gyms?.every((id) => gyms.has(id)));
+  const circuits = [...d.sessions, ...d.routines].flatMap((r) =>
+    r.circuit ? [r.circuit] : [],
+  );
+  unique(circuits);
+  const rounds = circuits.flatMap((c) => c.roundIds ?? []);
+  check(new Set(rounds).size === rounds.length);
+  const intervals = d.sets.flatMap((l) => (l.interval ? [l.interval] : []));
+  check(new Set(intervals).size === intervals.length);
+  for (const s of d.sessions) {
+    check(!s.gym || gyms.has(s.gym));
+    if (s.circuit)
+      check(s.circuit.completed <= (s.circuit.roundIds?.length ?? 0));
+  }
   unique(d.measurements);
   unique(d.records);
   unique([...d.routineExercises, ...d.sessions.flatMap((s) => s.items)]);
@@ -133,15 +228,31 @@ export function validate(raw: unknown) {
     d.sessions.flatMap((s) => s.items.map((i) => [i.id, { i, s }] as const)),
   );
   function checkValues(exercise: Exercise, v: Log["values"]) {
-    const fields = fieldsFor(exercise);
+    const fields = [
+      ...fieldsFor(exercise),
+      ...extraFields,
+      "stack selection",
+      "lb",
+      "lb per dumbbell",
+    ];
     const keys = Object.keys(v).map((k) => k.replace(/^kg/, "lb"));
     check(
       new Set(keys).size === keys.length &&
         keys.every((k) => fields.includes(k)),
     );
-    check(
-      Object.values(v).every((value) => Number.isFinite(+value) && +value >= 0),
-    );
+    for (const [k, n] of Object.entries(v)) {
+      if (k === "notes") continue;
+      if (k === "side") {
+        check(["Left", "Right", ""].includes(n));
+        continue;
+      }
+      if (k === "technique") {
+        check(["Controlled", "Needs practice", ""].includes(n));
+        continue;
+      }
+      check(Number.isFinite(+n) && +n >= 0);
+      if (["RIR", "RPE"].includes(k)) check(+n <= 10);
+    }
   }
   for (const { i, s } of items.values()) {
     check(ex.has(i.exercise));
@@ -155,8 +266,34 @@ export function validate(raw: unknown) {
     const e = ex.get(l.exercise)!;
     const type = e.type;
     check(type >= 3 === cardio.has(l));
+    if (l.method !== undefined) {
+      check(
+        l.method === tracking(e) &&
+          l.mode !== undefined &&
+          l.gear === e.gear &&
+          !!l.gym,
+      );
+      check((l.method === 8) === !!l.interval);
+      if (l.values.implements) check(+l.values.implements === l.implements);
+    }
+    check(!l.gear || gear.has(l.gear));
+    check(!l.gym || gyms.has(l.gym));
+    check(!l.round || ref?.s.circuit?.roundIds?.includes(l.round));
     const v = l.values;
     checkValues(e, v);
+    if (l.method !== undefined && [1, 2, 3, 8].includes(l.method)) {
+      for (const k of requiredFields(e))
+        check(
+          k === "side"
+            ? !!v[k]
+            : !!v[k] &&
+                (+v[k] > 0 ||
+                  ["added plates lb", "lb per implement", "lb"].includes(k)),
+        );
+      for (const k of ["trips", "implements", "cycles"])
+        if (v[k]) check(Number.isInteger(+v[k]));
+      continue;
+    }
     for (const k of type === 0
       ? ["reps"]
       : type === 2
@@ -170,7 +307,43 @@ export function validate(raw: unknown) {
   return d;
 }
 
+export const extraFields = ["RIR", "RPE", "notes", "technique", "rest sec"];
+export function requiredFields(e: Exercise) {
+  return fieldsFor(e).filter(
+    (k) =>
+      ![
+        "empty sled lb",
+        "km/h",
+        "incline %",
+        "km",
+        "level",
+        "floors",
+        "rest sec",
+      ].includes(k),
+  );
+}
 export function fieldsFor(e: Exercise) {
+  const method = tracking(e);
+  if (method === 8) return ["work sec", "recovery sec", "cycles"];
+  if (method >= 1 && method <= 3) {
+    const fields =
+      e.category === "Sled"
+        ? ["added plates lb", "empty sled lb"]
+        : e.category === "Carry"
+          ? [
+              "lb per implement",
+              "implements",
+              ...(e.type === 2 ? ["side"] : []),
+            ]
+          : ["lb"];
+    return [
+      ...fields,
+      ...(method !== 1 ? ["ft per trip", "trips"] : []),
+      ...(method !== 2 ? ["duration sec"] : []),
+      "rest sec",
+    ];
+  }
+
   return e.type === 3
     ? ["min", "km/h", "incline %", "km"]
     : e.type === 4

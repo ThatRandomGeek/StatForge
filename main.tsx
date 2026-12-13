@@ -1,3 +1,7 @@
+import { available, modes, tracking } from "./catalog";
+import { CircuitSettings, Round } from "./circuit";
+import { FunctionalStats } from "./report";
+import { Gym } from "./gym";
 import { Library, Guide } from "./library";
 import { Logger, Rest, useDeadline, rebuildRecords } from "./logging";
 import { Restore, Summary, Character, round } from "./report";
@@ -8,7 +12,7 @@ import { useState } from "react";
 import {
   Anvil,
   House,
-  Map,
+  Map as MapIcon,
   Dumbbell,
   History,
   ChartNoAxesColumn,
@@ -63,7 +67,16 @@ const date = (n: number) => new Date(n).toDateString();
 const details = (l: Log) =>
   Object.entries(l.values)
     .filter(([, v]) => v)
-    .map(([k, v]) => v + " " + k)
+    .map(
+      ([k, v]) =>
+        v +
+        " " +
+        (k === "lb" && l.mode === 4
+          ? "stack selection"
+          : k === "lb per dumbbell" && l.mode === 1
+            ? "lb (one dumbbell)"
+            : k),
+    )
     .join(" · ");
 const root = createRoot(document.getElementById("root")!);
 async function boot() {
@@ -87,7 +100,7 @@ function App({ d }: { d: Data }) {
   const [finished, show] = useState("");
   function save() {
     render();
-    local.save(structuredClone(d)).then(
+    local.save(d).then(
       () => fail(false),
       () => fail(true),
     );
@@ -97,8 +110,28 @@ function App({ d }: { d: Data }) {
     window.scrollTo(0, 0);
   }
   const exercise = (e: string) => d.exercises.find((x) => x.id === e)!;
-  const routine = d.routines[selected],
-    plan = d.routineExercises.filter((i) => i.routine === routine.id);
+  const offset = d.campaign === "forge" ? 7 : 0;
+  const routine = d.routines[offset + selected];
+  const template = d.routineExercises.filter((i) => i.routine === routine.id);
+  const enabled = (x: Entry) =>
+    !exercise(x.exercise).archived && available(d, exercise(x.exercise));
+  const plan = template.filter(enabled);
+  const campaign = (
+    <label>
+      Campaign
+      <select
+        aria-label="Select campaign"
+        value={d.campaign}
+        onChange={(ev) => {
+          d.campaign = ev.target.value === "forge" ? "forge" : "original";
+          save();
+        }}
+      >
+        <option value="forge">The Functional Forge</option>
+        <option value="original">Original campaign</option>
+      </select>
+    </label>
+  );
   const done = d.sessions.filter((s) => s.end).reverse();
   const logs = [...d.sets, ...d.cardio];
   const week = new Date();
@@ -121,7 +154,20 @@ function App({ d }: { d: Data }) {
         end: 0,
         elapsed: 0,
         rest: 0,
-        items: plan.map((i) => ({ ...i, id: id() })),
+        gym: d.gym,
+        routine: routine.id,
+        circuit:
+          routine.circuit && plan.some((i) => i.circuit)
+            ? { ...routine.circuit, id: id(), roundIds: [id()] }
+            : undefined,
+        items: plan.map((i) => ({
+          ...i,
+          id: id(),
+          ...(d.gym !== "bartolo" && i.estimated
+            ? { distance: undefined, estimated: false }
+            : {}),
+          round: i.circuit ? 0 : undefined,
+        })),
       });
       save();
     }
@@ -168,7 +214,7 @@ function App({ d }: { d: Data }) {
             <span>
               {weekly.some((s) => date(s.end) === date(+a)) ? (
                 <Check />
-              ) : d.routines[i].rest ? (
+              ) : d.routines[offset + i].rest ? (
                 <Moon />
               ) : (
                 "◆"
@@ -193,7 +239,7 @@ function App({ d }: { d: Data }) {
           {label}
         </option>
         {d.exercises
-          .filter((e) => !e.archived)
+          .filter((e) => !e.archived && available(d, e))
           .map((e) => (
             <option key={e.id} value={e.id}>
               {e.name}
@@ -211,7 +257,42 @@ function App({ d }: { d: Data }) {
     const current = logs.filter((l) => l.item === i.id);
     const fields = fieldsFor(e);
     const timed = fields[0] === "min";
-    const editable = mode === "edit";
+    const editable = mode === "edit",
+      functional = [1, 2, 3, 8].includes(tracking(e));
+    const targetFields = (
+      <>
+        <div className="row">
+          {(["load", "distance", "duration"] as const).map((k, j) => (
+            <label key={k}>
+              {["Load", "Trip ft", "Seconds"][j]}
+              <input
+                type="number"
+                min="0"
+                step="any"
+                value={i[k] ?? ""}
+                onChange={(ev) => {
+                  i[k] = ev.target.value;
+                  save();
+                }}
+              />
+            </label>
+          ))}
+        </div>
+        {e.category === "Sled" && (
+          <label>
+            <input
+              type="checkbox"
+              checked={!!i.estimated}
+              onChange={() => {
+                i.estimated = !i.estimated;
+                save();
+              }}
+            />
+            Estimated distance
+          </label>
+        )}
+      </>
+    );
     return (
       <article key={i.id}>
         <div className="row">
@@ -219,7 +300,12 @@ function App({ d }: { d: Data }) {
           <b className="icon">
             <Icon />
           </b>
-          <strong>{e.name}</strong>
+          <strong>
+            {e.name}
+            {e.id === "18" ? " · Walking" : e.id === "13" ? " · Seated" : ""}
+            {i.optional ? " · Optional" : ""}
+            {i.circuit ? " · Circuit" : ""}
+          </strong>
           <span className="target">
             {i.skip
               ? "Skipped"
@@ -228,50 +314,82 @@ function App({ d }: { d: Data }) {
                 (timed ? " min" : e.type === 2 ? " / side" : "")}
           </span>
         </div>
+        {!editable && (i.distance || i.load || i.duration) && (
+          <p>
+            {i.load && i.load + " lb target "}
+            {i.distance &&
+              i.distance + " ft" + (i.estimated ? " estimated" : "")}{" "}
+            {i.duration && i.duration + " sec"}
+          </p>
+        )}
+        {editable && !enabled(i) && (
+          <p>Unavailable · excluded from upcoming sessions</p>
+        )}
         {editable && (
-          <div className="row">
-            <label>
-              Sets
-              <input
-                type="number"
-                min="1"
-                value={i.count || ""}
-                onChange={(ev) => {
-                  i.count = Math.max(0, Math.floor(+ev.target.value));
-                  save();
-                }}
-                onBlur={() => {
-                  i.count ||= 1;
-                  save();
-                }}
-              />
-            </label>
-            <label>
-              {timed ? "Minutes" : "Reps"}
-              <input
-                value={i.target}
-                onChange={(ev) => {
-                  i.target = ev.target.value;
-                  save();
-                }}
-              />
-            </label>
-          </div>
+          <>
+            {routine.circuit && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={!!i.circuit}
+                  onChange={() => {
+                    i.circuit = !i.circuit;
+                    save();
+                  }}
+                />
+                Include in circuit
+              </label>
+            )}
+            <div className="row">
+              <label>
+                Sets
+                <input
+                  type="number"
+                  min="1"
+                  value={i.count || ""}
+                  onChange={(ev) => {
+                    i.count = Math.max(0, Math.floor(+ev.target.value));
+                    save();
+                  }}
+                  onBlur={() => {
+                    i.count ||= 1;
+                    save();
+                  }}
+                />
+              </label>
+              <label>
+                {timed ? "Minutes" : functional ? "Target" : "Reps"}
+                <input
+                  value={i.target}
+                  onChange={(ev) => {
+                    i.target = ev.target.value;
+                    save();
+                  }}
+                />
+              </label>
+            </div>
+            <details>
+              <summary>Load, distance & time</summary>
+              {targetFields}
+            </details>
+          </>
         )}
         {mode === "log" && (
           <>
             <Guide e={e} d={d} />
-            {i.exercise === "6" && !current.length && (
-              <button
-                onClick={() => {
-                  i.exercise = "16";
-                  delete i.draft;
-                  save();
-                }}
-              >
-                Use StairMaster
-              </button>
-            )}
+            {i.exercise === "6" &&
+              available(d, exercise("16")) &&
+              !current.length && (
+                <button
+                  onClick={() => {
+                    i.exercise = "16";
+                    delete i.draft;
+                    save();
+                  }}
+                >
+                  Use StairMaster
+                </button>
+              )}
             {past && (
               <p>
                 Previous ·{" "}
@@ -293,10 +411,38 @@ function App({ d }: { d: Data }) {
             />
           </>
         )}
+        {mode === "log" && !!current.length && (
+          <details>
+            <summary>Substitute remaining work</summary>
+            {picker((v) => {
+              const s = active!;
+              s.items.splice(s.items.indexOf(i) + 1, 0, {
+                ...entry(v, Math.max(1, i.count - current.length), "easy"),
+                circuit: i.circuit,
+                round: i.round,
+              });
+            }, "Choose substitute")}
+          </details>
+        )}
         {mode !== "view" && !current.length && (
           <div className="actions">
             {picker((v) => {
               i.exercise = v;
+              delete i.duration;
+              delete i.load;
+              delete i.distance;
+              delete i.mode;
+              delete i.estimated;
+              if (v === "push" && d.gym === "bartolo") {
+                i.distance = "30";
+                i.estimated = true;
+              }
+              i.target =
+                tracking(exercise(v)) === 6
+                  ? "10"
+                  : tracking(exercise(v)) === 0
+                    ? "10–15"
+                    : "easy";
               delete i.draft;
               i.skip = false;
             }, "Replace")}
@@ -332,7 +478,7 @@ function App({ d }: { d: Data }) {
       <small>
         {selected === day ? "Today's workout" : days[selected] + "’s workout"}
       </small>
-      <h1>{routine.rest ? "Long Rest" : routine.name}</h1>
+      <h1>{routine.rest && selected !== 4 ? "Rest day" : routine.name}</h1>
       {!routine.rest && (
         <p>
           <Clock3 /> {routine.minutes} min　
@@ -350,6 +496,10 @@ function App({ d }: { d: Data }) {
   const edit = page === 1;
   const list = (
     <section>
+      {edit && campaign}
+      {edit && routine.circuit && (
+        <CircuitSettings c={routine.circuit} save={save} />
+      )}
       <div className="row">
         <h2>{edit ? days[selected] : "Exercise List"}</h2>
         {!edit && (
@@ -391,11 +541,26 @@ function App({ d }: { d: Data }) {
                 save();
               }}
             />{" "}
-            Rest day
+            {selected === 3 ? "Optional Wednesday rest" : "Rest day"}
           </label>
         </>
       )}
-      {!routine.rest && plan.map((i, n) => item(i, n, edit ? "edit" : "view"))}
+      {!routine.rest &&
+        (edit ? template : plan).map((i, n) =>
+          item(i, n, edit ? "edit" : "view"),
+        )}
+      {offset === 7 && !routine.rest && (
+        <p>
+          Moderate effort · Leave 3–4 reps in reserve. Take extra recovery as
+          needed.
+        </p>
+      )}
+      {template.length !== plan.length && !routine.rest && (
+        <p>
+          {template.length - plan.length} unavailable or archived movements
+          excluded. Edit the plan to substitute.
+        </p>
+      )}
       {edit && !routine.rest && (
         <>
           {picker(
@@ -453,7 +618,7 @@ function App({ d }: { d: Data }) {
             {pages.map((name, i) => {
               const Icon = [
                 House,
-                Map,
+                MapIcon,
                 Dumbbell,
                 History,
                 ChartNoAxesColumn,
@@ -471,7 +636,7 @@ function App({ d }: { d: Data }) {
               );
             })}
           </nav>
-          <small>v0.1.1</small>
+          <small>v0.1.2</small>
         </div>
       </header>
       <main>
@@ -499,6 +664,10 @@ function App({ d }: { d: Data }) {
               <aside>
                 {calendar}
                 {progress}
+                <section>
+                  <h2>Functional Training</h2>
+                  <FunctionalStats d={d} sessions={done} />
+                </section>
               </aside>
               {!routine.rest && list}
             </div>
@@ -569,9 +738,18 @@ function App({ d }: { d: Data }) {
                   </summary>
                   {rest}
                 </details>
-                <p>Log as many sets as feel right. Finish early at any time.</p>
+                <p>
+                  Keep 3–4 reps in reserve. Stop before failure. Rest longer or
+                  finish early at any time.
+                </p>
                 <fieldset disabled={!active.running}>
-                  {active.items.map((i, n) => item(i, n, "log"))}
+                  {active.circuit && <Round d={d} s={active} save={save} />}
+                  {active.items
+                    .filter(
+                      (i) =>
+                        !i.circuit || i.round === active.circuit?.completed,
+                    )
+                    .map((i, n) => item(i, n, "log"))}
                   {picker((v) => active.items.push(entry(v)), "+ Add exercise")}
                 </fieldset>
               </section>
@@ -594,6 +772,9 @@ function App({ d }: { d: Data }) {
                 <Summary s={s} d={d} save={save} duration={clock(s.elapsed)} />
                 {s.items.map((i) => (
                   <article key={i.id}>
+                    {i.round !== undefined
+                      ? "Round " + (i.round + 1) + " · "
+                      : ""}
                     {exercise(i.exercise).name}
                     {i.skip ? " · Skipped" : ""}
                     <Logger
@@ -637,20 +818,48 @@ function App({ d }: { d: Data }) {
                       done.some((s) => s.id === l.session),
                   )
                   .reverse();
-                const best = d.records
-                  .filter((r) => r.exercise === e.id)
-                  .at(-1);
+                const bests = Array.from(
+                  new Map(
+                    d.records
+                      .filter((r) => r.exercise === e.id)
+                      .map((r) => [r.scope, r]),
+                  ).values(),
+                );
+                const best = bests.at(-1);
+                const bestMode = logs.find((l) => l.id === best?.log)?.mode;
                 return history.length ? (
                   <details key={e.id}>
                     <summary>
                       {e.name}{" "}
                       {best && (
                         <>
-                          <Trophy /> {round(best.weight * pounds)} lb
-                          {e.gear === "1" ? " each" : ""}
+                          <Trophy />{" "}
+                          {round(best.selection ?? best.weight * pounds)}{" "}
+                          {bestMode === 4 ? "selection" : "lb"}
+                          {logs.find((l) => l.id === best.log)?.mode === 0
+                            ? " each"
+                            : ""}
                         </>
                       )}
                     </summary>
+                    {bests.map((r) => {
+                      const l = logs.find((l) => l.id === r.log)!;
+                      return (
+                        <p key={r.id}>
+                          {d.gyms.find((g) => g.id === l.gym)?.name} ·{" "}
+                          {
+                            d.equipment.find((g) => g.id === (l.gear ?? e.gear))
+                              ?.name
+                          }{" "}
+                          ·{" "}
+                          {l.mode === undefined
+                            ? "Legacy · unspecified"
+                            : modes[l.mode]}{" "}
+                          · {round(r.selection ?? r.weight * pounds)}{" "}
+                          {l.mode === 4 ? "selection" : "lb"}
+                        </p>
+                      );
+                    })}
                     {history.map((l) => (
                       <p key={l.id}>
                         {date(done.find((s) => s.id === l.session)!.end)} ·{" "}
@@ -677,38 +886,7 @@ function App({ d }: { d: Data }) {
               </div>
               <Restore />
             </section>
-            <section>
-              <h2>Equipment</h2>
-              <p>Check equipment you have confirmed is available.</p>
-              {d.equipment.map((g) => (
-                <label key={g.id}>
-                  <input
-                    type="checkbox"
-                    checked={g.available}
-                    onChange={() => {
-                      g.available = !g.available;
-                      save();
-                    }}
-                  />
-                  {g.name}
-                </label>
-              ))}
-              <form
-                onSubmit={(ev) => {
-                  ev.preventDefault();
-                  d.equipment.push({
-                    name: String(new FormData(ev.currentTarget).get("gear")),
-                    id: id(),
-                    available: false,
-                  });
-                  save();
-                  ev.currentTarget.reset();
-                }}
-              >
-                <input required name="gear" placeholder="Equipment name" />
-                <button>Add equipment</button>
-              </form>
-            </section>
+            <Gym d={d} save={save} />
             <Library d={d} save={save} />
           </>
         )}

@@ -1,3 +1,5 @@
+import { Photo, Guidance, Disclosure } from "./gym";
+import { categories, modes, methods } from "./catalog";
 import { useState } from "react";
 import { id, types, type Data } from "./data";
 import type { Exercise } from "./schema";
@@ -129,7 +131,20 @@ const guides = [
 ];
 export const paired = (e: Exercise) =>
   e.gear === "1" &&
-  (e.pair ?? ["1", "2", "3", "4", "9", "13", "14", "21"].includes(e.id));
+  (e.pair ??
+    [
+      "1",
+      "2",
+      "3",
+      "4",
+      "9",
+      "13",
+      "14",
+      "21",
+      "front",
+      "farmer",
+      "hold",
+    ].includes(e.id));
 function guide(e: Exercise) {
   const [primary, secondary, cue, mistake] = guides[Number(e.id)] ?? [];
   return { primary, secondary, cue, mistake, ...e };
@@ -137,18 +152,18 @@ function guide(e: Exercise) {
 export function Guide({ d, e }: { d: Data; e: Exercise }) {
   const g = guide(e);
   return (
-    <details className="guide">
-      <summary>Form & equipment</summary>
+    <Disclosure className="guide" title="Form & equipment">
       <p>
         {d.equipment.find((x) => x.id === e.gear)?.name}{" "}
         {e.gear === "1" && (paired(e) ? "· pair" : "· single")} · Primary ·{" "}
         {g.primary || "Unspecified"} · Secondary ·{" "}
         {g.secondary || "Unspecified"}
       </p>
+      <Guidance d={d} e={e} />
       {g.image && <img src={g.image} alt={e.name + " reference"} />}
       <p>{g.cue || "No instructions saved."}</p>
       {g.mistake && <p>Avoid · {g.mistake}</p>}
-    </details>
+    </Disclosure>
   );
 }
 export function Library({ d, save }: Props) {
@@ -165,11 +180,53 @@ export function Library({ d, save }: Props) {
         onSubmit={(ev) => {
           ev.preventDefault();
           const f = new FormData(ev.currentTarget);
+          const name = String(f.get("name")).trim();
+          if (
+            !name ||
+            d.exercises.some((x) => x.name.toLowerCase() === name.toLowerCase())
+          )
+            return alert("Choose a unique name.");
+          const method =
+            f.get("method") === "" ? undefined : Number(f.get("method"));
+          const category = String(f.get("category"));
+          const selectedMethod =
+            method ??
+            (category === "Sled" || category === "Carry" ? 3 : undefined);
+          const gear = String(f.get("gear"));
+          const defaultMode =
+            category === "Sled"
+              ? 3
+              : category === "Carry"
+                ? 0
+                : method === 4
+                  ? 5
+                  : ["smith", "press", "belt"].includes(gear)
+                    ? 3
+                    : [
+                          "fray",
+                          "dual",
+                          "lat",
+                          "row",
+                          "curl",
+                          "extension",
+                        ].includes(gear)
+                      ? 4
+                      : gear === "ez"
+                        ? 2
+                        : undefined;
           d.exercises.push({
             id: id(),
-            name: String(f.get("name")),
-            gear: String(f.get("gear")),
-            type: Number(f.get("type")),
+            name,
+            method: selectedMethod,
+            mode: f.get("mode") === "" ? defaultMode : Number(f.get("mode")),
+            category,
+            gear,
+            type:
+              method === 5 || method === 8
+                ? 1
+                : method !== undefined && f.get("type") !== "2"
+                  ? 0
+                  : Number(f.get("type")),
             pair: f.has("pair"),
           });
           save();
@@ -200,6 +257,30 @@ export function Library({ d, save }: Props) {
           <input type="checkbox" name="pair" />
           Two dumbbells per rep
         </label>
+        <select aria-label="Category" name="category">
+          {categories.map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </select>
+        <select name="method" aria-label="Functional tracking">
+          <option value="">Default tracking</option>
+          {methods.map(
+            (m, i) =>
+              ![6, 7].includes(i) && (
+                <option key={m} value={i}>
+                  {m}
+                </option>
+              ),
+          )}
+        </select>
+        <select name="mode" aria-label="Resistance">
+          <option value="">Default resistance</option>
+          {modes.map((m, i) => (
+            <option key={m} value={i}>
+              {m}
+            </option>
+          ))}
+        </select>
         <button>Add exercise</button>
       </form>
       <input
@@ -263,7 +344,9 @@ export function Library({ d, save }: Props) {
           const g = guide(e);
           return (
             !!e.archived === archive &&
-            e.name.toLowerCase().includes(q.toLowerCase()) &&
+            (e.name + (e.id === "18" ? " walking" : ""))
+              .toLowerCase()
+              .includes(q.toLowerCase()) &&
             (!muscle || [g.primary, g.secondary].includes(muscle)) &&
             (!gear || gear === e.gear) &&
             (!type || type === String(e.type))
@@ -271,11 +354,11 @@ export function Library({ d, save }: Props) {
         })
         .map((e) => (
           <article key={e.id}>
-            <strong>{e.name}</strong> · {types[e.type]}
+            <strong>{e.id === "18" ? "Treadmill walking" : e.name}</strong> ·{" "}
+            {types[e.type]}
             <Guide d={d} e={e} />
-            <details>
-              <summary>Edit guidance & image</summary>
-              {!guides[Number(e.id)] && (
+            <Disclosure title="Edit guidance & image">
+              {!guides[Number(e.id)] && e.id.includes("-") && (
                 <>
                   <label>
                     Name
@@ -367,38 +450,27 @@ export function Library({ d, save }: Props) {
                 ),
               )}
               <label>
-                Local reference image (up to 1 MB)
+                Difficulty
                 <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
+                  value={e.difficulty ?? ""}
                   onChange={(ev) => {
-                    const file = ev.target.files?.[0];
-                    if (!file) return;
-                    if (
-                      file.size > 1000000 ||
-                      !/^image\/(jpeg|png|webp)$/.test(file.type)
-                    )
-                      return alert("Choose a PNG, JPEG or WebP up to 1 MB.");
-                    const reader = new FileReader();
-                    reader.onload = () => {
-                      e.image = String(reader.result);
-                      save();
-                    };
-                    reader.readAsDataURL(file);
+                    e.difficulty = ev.target.value;
+                    save();
                   }}
                 />
               </label>
-              {e.image && (
-                <button
-                  onClick={() => {
-                    delete e.image;
+              <label>
+                Alternative
+                <input
+                  value={e.alternative ?? ""}
+                  onChange={(ev) => {
+                    e.alternative = ev.target.value;
                     save();
                   }}
-                >
-                  Remove image
-                </button>
-              )}
-            </details>
+                />
+              </label>
+              <Photo target={e} save={save} />{" "}
+            </Disclosure>
             <button
               onClick={() => {
                 e.archived = !e.archived;
