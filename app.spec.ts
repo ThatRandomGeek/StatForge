@@ -77,7 +77,7 @@ test("recover draft inputs, switch cardio and log each side", async ({
   await p.getByLabel("floors").fill("24");
   await p.reload();
   await expect(p.getByLabel("floors")).toHaveValue("24");
-  const stairs = p.locator("article").filter({ hasText: "StairMaster" });
+  const stairs = p.locator("article").filter({ has: p.getByLabel("floors") });
   await stairs.getByLabel("min", { exact: true }).fill("10");
   await stairs.getByLabel("level").fill("5");
   await stairs.getByText("Log time").click();
