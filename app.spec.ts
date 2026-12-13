@@ -90,3 +90,61 @@ test("recover draft inputs, switch cardio and log each side", async ({
   await p.locator("article").last().getByText("Log set").click();
   await expect(p.getByText(/8 left reps/)).toBeVisible();
 });
+
+test.describe("iPhone navigation", () => {
+  test.use({ isMobile: true, hasTouch: true });
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [430, 932],
+  ]) {
+    test("safe area and external badge " + width, async ({ page, context }) => {
+      await page.setViewportSize({ width, height });
+      const client = await context.newCDPSession(page);
+      await client.send("Emulation.setSafeAreaInsetsOverride", {
+        insets: { bottom: 34, top: 44 },
+      });
+      await page.goto("/");
+      const nav = page.locator("nav");
+      await expect(nav).toHaveCSS("padding-bottom", "34px");
+      await expect(page.locator("header")).toHaveCSS("padding-top", "44px");
+      await expect(nav.locator("button")).toHaveCount(6);
+      await page.evaluate(() => {
+        const badge = document.createElement("a");
+        badge.id = "test-badge";
+        badge.textContent = "Powered by Netlify";
+        badge.style.cssText =
+          "position:fixed;right:8px;bottom:18px;height:38px;width:154px;background:black;z-index:99999";
+        document.body.append(badge);
+      });
+      await expect(nav).toHaveCSS("padding-bottom", "60px");
+      for (const name of [
+        "Home",
+        "Campaign",
+        "Train",
+        "History",
+        "Stats",
+        "Settings",
+      ]) {
+        const button = nav.getByRole("button", { name, exact: true });
+        await expect(button).toBeInViewport({ ratio: 1 });
+        const box = (await button.boundingBox())!;
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.y + box.height).toBeLessThanOrEqual(height - 56);
+        await button.tap();
+        await expect(button).toHaveAttribute("aria-pressed", "true");
+        await page.evaluate(() =>
+          scrollTo(0, document.documentElement.scrollHeight),
+        );
+        const last = await page.locator("main section").last().boundingBox();
+        if (last)
+          expect(last.y + last.height).toBeLessThanOrEqual(
+            (await nav.boundingBox())!.y,
+          );
+      }
+      await page.locator("#test-badge").evaluate((el) => el.remove());
+      await expect(nav).toHaveCSS("padding-bottom", "34px");
+    });
+  }
+});

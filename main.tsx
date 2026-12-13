@@ -1,3 +1,4 @@
+import "./navigation";
 import { createRoot } from "react-dom/client";
 import { useState, useEffect } from "react";
 import {
