@@ -1,3 +1,5 @@
+import { Photo, Guidance } from "./gym";
+import { categories, modes, methods } from "./catalog";
 import { useState } from "react";
 import { id, types, type Data } from "./data";
 import type { Exercise } from "./schema";
@@ -145,6 +147,7 @@ export function Guide({ d, e }: { d: Data; e: Exercise }) {
         {g.primary || "Unspecified"} · Secondary ·{" "}
         {g.secondary || "Unspecified"}
       </p>
+      <Guidance d={d} e={e} />
       {g.image && <img src={g.image} alt={e.name + " reference"} />}
       <p>{g.cue || "No instructions saved."}</p>
       {g.mistake && <p>Avoid · {g.mistake}</p>}
@@ -165,11 +168,27 @@ export function Library({ d, save }: Props) {
         onSubmit={(ev) => {
           ev.preventDefault();
           const f = new FormData(ev.currentTarget);
+          const name = String(f.get("name")).trim();
+          if (
+            !name ||
+            d.exercises.some((x) => x.name.toLowerCase() === name.toLowerCase())
+          )
+            return alert("Choose a unique name.");
+          const method =
+            f.get("method") === "" ? undefined : Number(f.get("method"));
           d.exercises.push({
             id: id(),
-            name: String(f.get("name")),
+            name,
+            method,
+            mode: f.get("mode") === "" ? undefined : Number(f.get("mode")),
+            category: String(f.get("category")),
             gear: String(f.get("gear")),
-            type: Number(f.get("type")),
+            type:
+              method === 5 || method === 8
+                ? 1
+                : method !== undefined && f.get("type") !== "2"
+                  ? 0
+                  : Number(f.get("type")),
             pair: f.has("pair"),
           });
           save();
@@ -200,6 +219,30 @@ export function Library({ d, save }: Props) {
           <input type="checkbox" name="pair" />
           Two dumbbells per rep
         </label>
+        <select aria-label="Category" name="category">
+          {categories.map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </select>
+        <select name="method" aria-label="Functional tracking">
+          <option value="">Default tracking</option>
+          {methods.map(
+            (m, i) =>
+              ![6, 7].includes(i) && (
+                <option key={m} value={i}>
+                  {m}
+                </option>
+              ),
+          )}
+        </select>
+        <select name="mode" aria-label="Resistance">
+          <option value="">Default resistance</option>
+          {modes.map((m, i) => (
+            <option key={m} value={i}>
+              {m}
+            </option>
+          ))}
+        </select>
         <button>Add exercise</button>
       </form>
       <input
@@ -275,7 +318,7 @@ export function Library({ d, save }: Props) {
             <Guide d={d} e={e} />
             <details>
               <summary>Edit guidance & image</summary>
-              {!guides[Number(e.id)] && (
+              {!guides[Number(e.id)] && e.id.includes("-") && (
                 <>
                   <label>
                     Name
@@ -367,37 +410,26 @@ export function Library({ d, save }: Props) {
                 ),
               )}
               <label>
-                Local reference image (up to 1 MB)
+                Difficulty
                 <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
+                  value={e.difficulty ?? ""}
                   onChange={(ev) => {
-                    const file = ev.target.files?.[0];
-                    if (!file) return;
-                    if (
-                      file.size > 1000000 ||
-                      !/^image\/(jpeg|png|webp)$/.test(file.type)
-                    )
-                      return alert("Choose a PNG, JPEG or WebP up to 1 MB.");
-                    const reader = new FileReader();
-                    reader.onload = () => {
-                      e.image = String(reader.result);
-                      save();
-                    };
-                    reader.readAsDataURL(file);
+                    e.difficulty = ev.target.value;
+                    save();
                   }}
                 />
               </label>
-              {e.image && (
-                <button
-                  onClick={() => {
-                    delete e.image;
+              <label>
+                Alternative
+                <input
+                  value={e.alternative ?? ""}
+                  onChange={(ev) => {
+                    e.alternative = ev.target.value;
                     save();
                   }}
-                >
-                  Remove image
-                </button>
-              )}
+                />
+              </label>
+              <Photo target={e} save={save} />{" "}
             </details>
             <button
               onClick={() => {

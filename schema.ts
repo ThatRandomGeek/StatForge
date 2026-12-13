@@ -25,6 +25,7 @@ const item = z.object({
   optional: z.boolean().optional(),
   duration: text.optional(),
   distance: text.optional(),
+  estimated: z.boolean().optional(),
   load: text.optional(),
   target: text,
   skip: z.boolean().optional(),
@@ -42,6 +43,7 @@ const log = z.object({
   method: num.int().max(8).optional(),
   implements: num.int().positive().optional(),
   interval: key.optional(),
+  estimated: z.boolean().optional(),
   round: key.optional(),
 });
 const exercise = z.object({
@@ -323,7 +325,7 @@ export function fieldsFor(e: Exercise) {
           : ["lb"];
     return [
       ...fields,
-      ...(method !== 1 ? ["metres per trip", "trips"] : []),
+      ...(method !== 1 ? ["ft per trip", "trips"] : []),
       ...(method !== 2 ? ["duration sec"] : []),
       "rest sec",
     ];

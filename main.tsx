@@ -1,3 +1,4 @@
+import { Gym } from "./gym";
 import { Library, Guide } from "./library";
 import { Logger, Rest, useDeadline, rebuildRecords } from "./logging";
 import { Restore, Summary, Character, round } from "./report";
@@ -677,38 +678,7 @@ function App({ d }: { d: Data }) {
               </div>
               <Restore />
             </section>
-            <section>
-              <h2>Equipment</h2>
-              <p>Check equipment you have confirmed is available.</p>
-              {d.equipment.map((g) => (
-                <label key={g.id}>
-                  <input
-                    type="checkbox"
-                    checked={g.available}
-                    onChange={() => {
-                      g.available = !g.available;
-                      save();
-                    }}
-                  />
-                  {g.name}
-                </label>
-              ))}
-              <form
-                onSubmit={(ev) => {
-                  ev.preventDefault();
-                  d.equipment.push({
-                    name: String(new FormData(ev.currentTarget).get("gear")),
-                    id: id(),
-                    available: false,
-                  });
-                  save();
-                  ev.currentTarget.reset();
-                }}
-              >
-                <input required name="gear" placeholder="Equipment name" />
-                <button>Add equipment</button>
-              </form>
-            </section>
+            <Gym d={d} save={save} />
             <Library d={d} save={save} />
           </>
         )}

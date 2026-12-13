@@ -1,0 +1,248 @@
+import { useState } from "react";
+import { id } from "./data";
+import type { Props } from "./library";
+import {
+  available,
+  requirements,
+  safety,
+  resistance,
+  tracking,
+  methods,
+  modes,
+} from "./catalog";
+import type { Exercise } from "./schema";
+
+export function Photo({
+  target,
+  save,
+}: {
+  target: { image?: string };
+  save: () => void;
+}) {
+  const [message, set] = useState("");
+  return (
+    <>
+      <label>
+        Local reference image · PNG, JPEG or WebP
+        <input
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          onChange={async (ev) => {
+            const file = ev.target.files?.[0];
+            ev.target.value = "";
+            if (!file) return;
+            try {
+              if (
+                !/^image\/(png|jpeg|webp)$/.test(file.type) ||
+                file.size > 16000000
+              )
+                throw Error();
+              const bitmap = await createImageBitmap(file);
+              const scale = Math.min(
+                1,
+                960 / Math.max(bitmap.width, bitmap.height),
+              );
+              const c = document.createElement("canvas");
+              c.width = Math.max(1, Math.round(bitmap.width * scale));
+              c.height = Math.max(1, Math.round(bitmap.height * scale));
+              c.getContext("2d")!.drawImage(bitmap, 0, 0, c.width, c.height);
+              bitmap.close();
+              target.image = c.toDataURL("image/jpeg", 0.76);
+              save();
+              set("");
+            } catch {
+              set("Choose a readable image up to 16 MB.");
+            }
+          }}
+        />
+      </label>
+      {message}
+      {target.image ? (
+        <>
+          <img
+            className="preview"
+            loading="lazy"
+            src={target.image}
+            alt="Local reference"
+          />
+          <button
+            onClick={() => {
+              delete target.image;
+              save();
+            }}
+          >
+            Remove image
+          </button>
+        </>
+      ) : (
+        <small>No photo · text guide available</small>
+      )}
+    </>
+  );
+}
+export function Gym({ d, save }: Props) {
+  const gym = d.gyms.find((g) => g.id === d.gym)!;
+  return (
+    <section>
+      <h2>Gym profile</h2>
+      <select
+        aria-label="Active gym"
+        value={d.gym}
+        onChange={(ev) => {
+          d.gym = ev.target.value;
+          save();
+        }}
+      >
+        {d.gyms.map((g) => (
+          <option key={g.id} value={g.id}>
+            {g.name}
+          </option>
+        ))}
+      </select>
+      <form
+        onSubmit={(ev) => {
+          ev.preventDefault();
+          const name = String(new FormData(ev.currentTarget).get("gym")).trim();
+          if (!name) return;
+          d.gym = id();
+          d.gyms.push({ id: d.gym, name });
+          ev.currentTarget.reset();
+          save();
+        }}
+      >
+        <input required name="gym" placeholder="Gym name" />
+        <button>Add gym</button>
+      </form>
+      <h2>Equipment</h2>
+      <p>
+        Assign items to {gym.name}. Only verified, enabled items are scheduled.
+        Changes apply to future sessions.
+      </p>
+      <p>
+        Local images ·{" "}
+        {(
+          ([...d.exercises, ...d.equipment].reduce(
+            (a, x) => a + (x.image?.length ?? 0),
+            0,
+          ) *
+            0.75) /
+          1e6
+        ).toFixed(2)}{" "}
+        MB compressed
+      </p>
+      <form
+        onSubmit={(ev) => {
+          ev.preventDefault();
+          const name = String(
+            new FormData(ev.currentTarget).get("gear"),
+          ).trim();
+          if (!name) return;
+          d.equipment.push({ id: id(), name, available: true, gyms: [d.gym] });
+          save();
+          ev.currentTarget.reset();
+        }}
+      >
+        <input required name="gear" placeholder="Equipment name" />
+        <button>Add equipment</button>
+      </form>
+      {d.equipment.map((g) => (
+        <details key={g.id}>
+          <summary>
+            {g.name} ·{" "}
+            {g.disabled
+              ? "Disabled"
+              : g.unverified
+                ? "Unverified"
+                : g.gyms?.includes(d.gym)
+                  ? "Available"
+                  : "Unavailable"}
+          </summary>
+          <label>
+            Equipment name
+            <input
+              value={g.name}
+              onChange={(ev) => {
+                g.name = ev.target.value;
+                save();
+              }}
+            />
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={g.gyms?.includes(d.gym) ?? false}
+              onChange={(ev) => {
+                g.gyms = ev.target.checked
+                  ? [...(g.gyms ?? []), d.gym]
+                  : g.gyms?.filter((x) => x !== d.gym);
+                save();
+              }}
+            />
+            Assigned to {gym.name}
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={!g.unverified}
+              onChange={() => {
+                g.unverified = !g.unverified;
+                save();
+              }}
+            />
+            Verified for use
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={!!g.disabled}
+              onChange={() => {
+                g.disabled = !g.disabled;
+                save();
+              }}
+            />
+            Disabled in all gyms
+          </label>
+          <Photo target={g} save={save} />
+        </details>
+      ))}
+    </section>
+  );
+}
+export function Guidance({ d, e }: { d: Props["d"]; e: Exercise }) {
+  const gear = requirements(e).map((x) =>
+    d.equipment.find((g) => g.id === (d.gearAliases[x] ?? x)),
+  );
+  return (
+    <>
+      <p>
+        {e.category ?? (e.type >= 3 ? "Cardio" : "Strength")} ·{" "}
+        {methods[tracking(e)]} ·{" "}
+        {e.difficulty ??
+          ([2, 3].includes(e.method ?? 0) || e.gear === "2"
+            ? "Intermediate"
+            : "Beginner")}{" "}
+        · {e.type === 2 || e.id === "side" ? "Unilateral" : "Bilateral"}
+      </p>
+      <p>
+        {gear.map((g) => g?.name).join(" + ")} · {modes[resistance(e)]}{" "}
+        {!available(d, e) && "· Unavailable in active gym"}
+      </p>
+      {gear.map(
+        (g) =>
+          g?.image && (
+            <img key={g.id} alt={g.name} loading="lazy" src={g.image} />
+          ),
+      )}
+      <p>Solo · {safety(e)}</p>
+      <p>
+        Alternative ·{" "}
+        {e.alternative ??
+          (e.type >= 3
+            ? "Comfortable walking"
+            : e.gear === "1"
+              ? "Cable exercise for the same muscle group"
+              : "Bodyweight variation or rest")}
+      </p>
+    </>
+  );
+}

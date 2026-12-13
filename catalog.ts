@@ -24,10 +24,16 @@ export const inventory: Record<string, string> = {
   neck: "Weighted neck training station",
   shrug: "Hammer Strength shrug machine",
   multi: "Plate-loaded multi-grip row machine",
-  strap: "Suitable sled pulling attachment",
+  ball: "Medicine balls",
+  slam: "Slam-rated ball and gym permission",
+  kb: "Kettlebells",
+  battle: "Battle ropes",
+  box: "Plyometric boxes",
+  strap: "Sled pulling ropes or harnesses",
   step: "Stable low step platform",
 };
-const unverified = ["hip", "second", "neck", "shrug", "multi", "strap", "step"];
+const unverified = ["hip", "second", "neck", "shrug", "multi", "slam", "step"];
+const absent = ["strap", "kb", "battle", "box"];
 export const modes = [
   "Per dumbbell",
   "Single two-hand dumbbell",
@@ -445,7 +451,73 @@ add(
   "Conditioning",
   1,
 );
+add(
+  "ballcarry",
+  "Medicine ball carry",
+  "ball",
+  "Core",
+  "Grip",
+  "Hug a light ball at chest height and walk upright.",
+  "Blocking your view or holding your breath.",
+  "Farmer’s carry",
+  6,
+  3,
+  "Carry",
+);
+add(
+  "ballsquat",
+  "Medicine ball squat",
+  "ball",
+  "Quads",
+  "Glutes",
+  "Hold the ball close to your chest and sit between your hips.",
+  "Rounding your back.",
+  "Goblet squat",
+  6,
+);
+add(
+  "rotate",
+  "Medicine ball standing rotation",
+  "ball",
+  "Core",
+  "Hips",
+  "Hold the ball close, turn slowly and pivot the trailing foot.",
+  "Twisting the lower back against fixed feet.",
+  "Pallof press",
+  6,
+  0,
+  "Core",
+  2,
+);
+add(
+  "ballchop",
+  "Controlled medicine ball woodchop",
+  "ball",
+  "Core",
+  "Shoulders",
+  "Move diagonally from shoulder to opposite hip, pivoting your feet. Keep the ball in hand.",
+  "Swinging or releasing the ball.",
+  "Cable woodchop",
+  6,
+  0,
+  "Core",
+  2,
+);
+add(
+  "slam",
+  "Medicine ball slam",
+  "ball",
+  "Core",
+  "Shoulders",
+  "Only with gym permission, a slam-rated non-bouncing ball and a clear area. Use moderate effort.",
+  "Using a rebounding ball or chasing speed.",
+  "Medicine ball squat",
+  6,
+  0,
+  "Conditioning",
+);
 const extra: Record<string, string[]> = {
+  slam: ["slam"],
   push: ["plates"],
   pull: ["strap"],
   drag: ["strap"],
@@ -522,8 +594,8 @@ const plans = [
   "0:1:5 push:2:light legpress:2:10–15 legcurl:2:12–20 legext:2:12–20 18:1:10 7:1:5",
   "18:1:20 pallof:2:10–15 bird:2:10 20:2:10 side:2:0.25 mobility:1:10",
   "",
-  "0:1:5 13:2:10–15 cablerow:2:10–15 1:2:10–15 lateral:2:12–20 farmer:2:light 18:1:15 7:1:5",
-  "push:1:light farmer:1:easy stepup:1:10 pallof:1:10 suitcase:2:each-side recovery:1:2 18:1:10",
+  "0:1:5 13:2:10–15 cablerow:2:10–15 1:2:10–15 lateral:2:12–20 ballcarry:2:light 18:1:15 7:1:5",
+  "push:1:light farmer:1:easy ballsquat:1:10 pallof:1:10 suitcase:2:each-side recovery:1:2 18:1:10",
 ];
 export function install(d: Data) {
   if (d.version === "0.1.2") return;
@@ -540,15 +612,15 @@ export function install(d: Data) {
     );
     if (match) {
       aliases.set(match.id, id);
-      match.gyms = [gym];
+      match.gyms = absent.includes(id) ? [] : [gym];
       match.unverified = unverified.includes(id);
       continue;
     }
     d.equipment.push({
       id,
       name,
-      available: !unverified.includes(id),
-      gyms: [gym],
+      available: !unverified.includes(id) && !absent.includes(id),
+      gyms: absent.includes(id) ? [] : [gym],
       unverified: unverified.includes(id),
     });
   }
@@ -604,7 +676,10 @@ export function install(d: Data) {
         target,
         circuit: i === 6 && key !== "18",
         optional: (i === 2 || i === 6) && key === "18",
-        ...(key === "farmer" || key === "suitcase" ? { duration: "20" } : {}),
+        ...(key === "push" ? { distance: "30", estimated: true } : {}),
+        ...(key === "farmer" || key === "ballcarry" || key === "suitcase"
+          ? { duration: "20" }
+          : {}),
       });
     }
   });
