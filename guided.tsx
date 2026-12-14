@@ -307,13 +307,20 @@ export function Guided({
               {logs.length > 0 &&
                 ["Sled", "Carry"].includes(e.category ?? "") && (
                   <p className="aggregate">
-                    {round(logs.reduce((n, l) => n + distance(l), 0))} ft total
-                    ·{" "}
-                    {logs.reduce(
-                      (n, l) => n + Number(l.values["duration sec"] || 0),
-                      0,
-                    )}
-                    s work
+                    {[
+                      fieldsFor(e).includes("trips") &&
+                        round(logs.reduce((n, l) => n + distance(l), 0)) +
+                          " ft total",
+                      fieldsFor(e).includes("duration sec") &&
+                        round(
+                          logs.reduce(
+                            (n, l) => n + Number(l.values["duration sec"] || 0),
+                            0,
+                          ),
+                        ) + "s work",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </p>
                 )}
               {recovering && !p.resolved ? (

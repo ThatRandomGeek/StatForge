@@ -1,6 +1,13 @@
 import { advance, progress, recount } from "./completion";
 import { Work } from "./work";
-import { description, load, progression, progressNote } from "./metrics";
+import {
+  description,
+  distance,
+  round,
+  load,
+  progression,
+  progressNote,
+} from "./metrics";
 import { paired } from "./library";
 import { modes, resistance, tracking } from "./catalog";
 import { extraFields, requiredFields } from "./schema";
@@ -213,18 +220,32 @@ export function Logger({
     }
   }
   const cardio = e.type >= 3;
+  const compactCarry = carry && !s.end && !state.done;
+  function carryRow(l: Log) {
+    const v = l.values;
+    return [
+      v.side,
+      v.implements + " × " + v["lb per implement"] + " lb",
+      v.trips && round(distance(l)) + " ft",
+      v["duration sec"] && v["duration sec"] + "s",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
   const showMode = !functional && !timed;
   return (
     <>
       {current.map((l, j) => (
         <div className="record" key={l.id}>
           <span>
-            ✓ {j + 1} · {details(l)}
+            ✓ {j + 1} · {compactCarry ? carryRow(l) : details(l)}
           </span>
           {!s.end && j === current.length - 1 && (
             <small className="logmeta">{progressNote(d, l)}</small>
           )}
-          {!timed && <small className="logmeta">{description(l)}</small>}
+          {!timed && !compactCarry && (
+            <small className="logmeta">{description(l)}</small>
+          )}
           {!s.end && j === current.length - 1 && progression(l, i.target) && (
             <p>{progression(l, i.target)}</p>
           )}
@@ -255,7 +276,13 @@ export function Logger({
         </div>
       ))}
       {!s.end && state.done && !edit && !extra && (
-        <button className="gold extra" onClick={() => requestExtra(true)}>
+        <button
+          className="gold extra"
+          onClick={() => {
+            submissions.delete(i);
+            requestExtra(true);
+          }}
+        >
           Add Extra Set
         </button>
       )}
@@ -312,6 +339,7 @@ export function Logger({
               setEdit(undefined);
             } else {
               submissions.set(i, performance.now());
+              delete s.notice;
               const optional = state.done;
               requestExtra(false);
               delete i.work;
