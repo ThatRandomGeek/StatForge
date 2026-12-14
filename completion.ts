@@ -11,9 +11,15 @@ export function progress(d: Data, i: Entry, logs: Log[] = logsFor(d, i)) {
   const left = logs.filter((l) => l.values.side === "Left").length;
   const right = logs.filter((l) => l.values.side === "Right").length;
   const both = sides && target > 1;
-  const enough =
-    logs.length >= target &&
-    (!both || Math.min(left, right) >= Math.floor(target / 2));
+  // Side-specific work only earns credit toward that side's quota.
+  // An odd combined target allows one effort on either side.
+  const quota = Math.floor(target / 2);
+  const credited = both
+    ? Math.min(left, quota) +
+      Math.min(right, quota) +
+      (target % 2 && Math.max(left, right) > quota ? 1 : 0)
+    : Math.min(logs.length, target);
+  const enough = credited >= target;
   const status = i.replaced
     ? "Substituted"
     : i.skip
@@ -29,6 +35,7 @@ export function progress(d: Data, i: Entry, logs: Log[] = logsFor(d, i)) {
       ? "sessions"
       : "sets";
   return {
+    credited,
     status,
     done: status === "Completed",
     resolved: enough || !!i.skip || !!i.replaced,

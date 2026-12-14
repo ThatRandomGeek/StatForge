@@ -137,11 +137,6 @@ export function Logger({
   const [editingMode, setMode] = useState<number>();
   const mode = editingMode ?? edit?.mode ?? i.mode ?? resistance(e);
   const [corrected, mark] = useState<boolean>();
-  const estimated =
-    corrected ??
-    edit?.estimated ??
-    i.estimated ??
-    (sled && s.gym === "bartolo");
   const defaults: Log["values"] = {};
   if ((sled || carry) && functional) {
     if (method !== 1) {
@@ -168,6 +163,14 @@ export function Logger({
         l.method === method &&
         l.gear === e.gear,
     );
+  const estimated =
+    corrected ??
+    edit?.estimated ??
+    (!i.draft && i.estimated && i.distance === "30"
+      ? comparable?.estimated
+      : undefined) ??
+    i.estimated ??
+    (sled && s.gym === "bartolo");
   const prev = { ...comparable?.values };
   for (const k of fields)
     if (k.includes("reps")) defaults[k] = i.target.match(/\d+/)?.[0] ?? "";
@@ -204,6 +207,7 @@ export function Logger({
     const values = { ...draft, [k]: v };
     if (edit) setEdit({ ...edit, values });
     else {
+      if (sled) i.estimated = estimated;
       i.draft = values;
       save();
     }
@@ -236,6 +240,8 @@ export function Logger({
           <button
             onClick={() => {
               if (s.end && !confirm("Remove this set from history?")) return;
+              requestExtra(false);
+              submissions.delete(i);
               d.sets = d.sets.filter((x) => x !== l);
               d.cardio = d.cardio.filter((x) => x !== l);
               if (s.guided) recount(d, s);
@@ -327,6 +333,7 @@ export function Logger({
                   ? +values["rest sec"]
                   : d.seconds;
               if (!cardio && d.auto && rest) {
+                delete s.recoveryFrom;
                 delete s.restPaused;
                 s.rest = Date.now() + rest * 1000;
               }
@@ -391,6 +398,7 @@ export function Logger({
                   if (edit) mark(!estimated);
                   else {
                     i.estimated = !estimated;
+                    i.draft = draft;
                     save();
                   }
                 }}
@@ -571,7 +579,13 @@ export function Logger({
               />
             </label>
           </details>
-          <button disabled={!!i.work?.since && !edit} className="gold primary">
+          <button
+            onClick={(ev) => {
+              if (ev.detail > 1) ev.preventDefault();
+            }}
+            disabled={!!i.work?.since && !edit}
+            className="gold primary"
+          >
             {edit
               ? "Save changes"
               : functional

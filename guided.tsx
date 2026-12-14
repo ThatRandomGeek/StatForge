@@ -18,6 +18,7 @@ import {
   order,
   pauseWork,
   progress,
+  recount,
 } from "./completion";
 import { Logger, Rest, submissions } from "./logging";
 import { Summary } from "./report";
@@ -41,7 +42,13 @@ export function Guided({
 }) {
   const [overview, show] = useState(false);
   const guideModal = useRef<HTMLDialogElement>(null);
-  const [picking, pick] = useState<"Add" | "Substitute">();
+  const [choice, choose] = useState<{
+    action: "Add" | "Substitute";
+    cursor?: string;
+  }>();
+  const picking = choice?.cursor === s.cursor ? choice?.action : undefined;
+  const pick = (action?: "Add" | "Substitute") =>
+    choose(action ? { action, cursor: s.cursor } : undefined);
   const remaining = s.restPaused ?? Math.max(0, s.rest - Date.now());
   const recovering = !!(s.recoveryFrom && remaining);
   const current = s.items.find((i) => i.id === s.cursor);
@@ -102,6 +109,7 @@ export function Guided({
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
   }, [s.cursor, overview, recovering]);
+
   const summary = (
     <div className="exercise-list">
       {s.items.map((i, n) => {
@@ -116,7 +124,7 @@ export function Guided({
               {n + 1}. {title(i)}
             </span>
             <small>
-              {info.status} · {logsFor(d, i).length}/{info.target}
+              {info.status} · {info.credited}/{info.target}
             </small>
           </button>
         );
@@ -191,7 +199,7 @@ export function Guided({
             <button className="notice" onClick={() => go(notice)}>
               <Check />
               {exercise(notice).name} · {status(notice).status}{" "}
-              {logsFor(d, notice).length}/{status(notice).target}
+              {status(notice).credited}/{status(notice).target}
             </button>
           )}
           {s.circuit && (
@@ -221,15 +229,21 @@ export function Guided({
                     <strong>{e.name}</strong>
                   </h2>
                   <span>
-                    {logs.length} of {p.target} {p.unit} completed
+                    {p.credited} of {p.target} {p.unit} completed
+                    {logs.length > p.credited &&
+                      (p.done
+                        ? " · " + (logs.length - p.credited) + " extra"
+                        : " · Next: " + p.nextSide)}
                   </span>
                   <p>
                     {current.target}
-                    {e.type === 2 && e.category !== "Carry"
-                      ? " / side"
-                      : fieldsFor(e)[0] === "min"
-                        ? " min"
-                        : ""}
+                    {e.id === "side"
+                      ? " min each side"
+                      : e.type === 2 && e.category !== "Carry"
+                        ? " / side"
+                        : fieldsFor(e)[0] === "min"
+                          ? " min"
+                          : ""}
                     {current.distance
                       ? " · " +
                         current.distance +
@@ -249,8 +263,8 @@ export function Guided({
                 </div>
               </div>
               <div className="muscles">
-                <span>{g.primary || "Primary unspecified"}</span>
-                <span>{g.secondary || "Secondary unspecified"}</span>
+                <span>Primary · {g.primary || "—"}</span>
+                <span>Secondary · {g.secondary || "—"}</span>
               </div>
               <dialog ref={guideModal} aria-label="Exercise guide">
                 <button
@@ -262,8 +276,8 @@ export function Guided({
                 <h2>{e.name}</h2>
                 <Illustration e={g} />
                 <p>
-                  Primary · {g.primary} <br />
-                  Secondary · {g.secondary}
+                  Primary · {g.primary || "Unspecified"} <br />
+                  Secondary · {g.secondary || "Unspecified"}
                 </p>
                 <b>Starting position</b>
                 <p>{starting(e.id)}</p>
@@ -403,7 +417,9 @@ export function Guided({
                   const sub = picking === "Substitute" && current;
                   const i = entry(
                     x.id,
-                    sub ? Math.max(1, sub.count - logs.length) : 1,
+                    sub
+                      ? Math.max(1, status(sub).target - status(sub).credited)
+                      : 1,
                     tracking(x) === 6
                       ? "10"
                       : tracking(x) === 0
@@ -437,6 +453,28 @@ export function Guided({
                 Logging settings · {d.auto ? d.seconds + "s" : "rest off"}
               </summary>
               <Rest d={d} save={save} />
+              {current &&
+                !logs.length &&
+                !current.circuit &&
+                !current.substituteOf &&
+                !current.replaced && (
+                  <button
+                    disabled={!s.running}
+                    onClick={() => {
+                      if (
+                        !confirm(
+                          "Remove this unlogged exercise from this workout?",
+                        )
+                      )
+                        return;
+                      s.items.splice(index, 1);
+                      recount(d, s);
+                      go(next);
+                    }}
+                  >
+                    Remove exercise
+                  </button>
+                )}
             </details>
           </section>
         </>

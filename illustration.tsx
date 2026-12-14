@@ -100,10 +100,10 @@ pose(
   stand + " Hold a single dumbbell on the working side.",
   "carry",
   [
-    [90, 91],
-    [104, 117],
+    [81, 88],
+    [73, 123],
     [153, 91],
-    [157, 128],
+    [166, 128],
   ],
   stride,
   undefined,
@@ -132,10 +132,10 @@ pose(
   stand + " Begin with elbows beside your ribs and palms forward.",
   "",
   [
-    [91, 92],
-    [78, 66],
-    [149, 92],
-    [162, 66],
+    [86, 92],
+    [63, 67],
+    [154, 92],
+    [177, 67],
   ],
   feet,
   undefined,
@@ -275,8 +275,8 @@ pose(
   [
     [130, 89],
     [158, 117],
-    [112, 92],
-    [140, 122],
+    [102, 91],
+    [132, 122],
   ],
   feet,
   [110, 118],
@@ -618,14 +618,14 @@ pose(
   [
     [66, 108],
     [109, 128],
-    [62, 164],
-    [101, 179],
+    [60, 181],
+    [101, 183],
   ],
   [
-    [171, 150],
-    [210, 171],
-    [167, 167],
-    [207, 182],
+    [163, 169],
+    [201, 148],
+    [158, 179],
+    [197, 158],
   ],
   [119, 143],
   [63, 126],
@@ -789,9 +789,19 @@ function equipment(p: Pose) {
     case "flyBench":
       return (
         <>
-          {path("M72 204H168M120 204V120", 10)}
-          {pad("M120 58V170")}
-          {pad("M88 169H152")}
+          {/* Overhead view down onto the bench. */}
+          {path("M82 37H158M82 172H158M120 37V172", 9)}
+          <rect
+            x="96"
+            y="35"
+            width="48"
+            height="144"
+            rx="9"
+            fill="#49515a"
+            stroke={metal}
+            strokeWidth="2"
+          />
+          {path("M97 132H143", 3, ink)}
         </>
       );
     case "fly":
@@ -1120,19 +1130,35 @@ export function Illustration({ e }: { e: Exercise }) {
             fill={paint("Back", "Upper back")}
             d="M14 -53L27 -57Q27 -34 10 -16L7 -35Z"
           />
-          <path
-            fill={back ? paint("Back", "Upper back") : paint("Chest")}
-            d="M1 -60Q9 -66 24 -60L20 -46Q7 -39 1 -44Z"
-          />
-          <path fill={paint("Core")} d="M9 -39L19 -43L15 -28L14 -11L6 -3Z" />
-          {[0, 1, 2, 3].map((k) => (
-            <path
-              key={k}
-              transform={"translate(0 " + k * 8 + ")"}
-              fill={paint("Core")}
-              d="M1 -41Q6 -43 9 -39L8 -34L1 -33Z"
-            />
-          ))}
+          {back ? (
+            <>
+              <path
+                fill={paint("Back", "Upper back")}
+                d="M1 -71L23 -61Q23 -49 1 -30Z"
+              />
+              <path fill={paint("Back")} d="M24 -52Q25 -30 6 -18L2 -30Z" />
+              <path fill={gray} d="M2 -30Q9 -22 6 -5H1Z" />
+            </>
+          ) : (
+            <>
+              <path
+                fill={paint("Chest")}
+                d="M1 -60Q9 -66 24 -60L20 -46Q7 -39 1 -44Z"
+              />
+              <path
+                fill={paint("Core")}
+                d="M9 -39L19 -43L15 -28L14 -11L6 -3Z"
+              />
+              {[0, 1, 2, 3].map((k) => (
+                <path
+                  key={k}
+                  transform={"translate(0 " + k * 8 + ")"}
+                  fill={paint("Core")}
+                  d="M1 -41Q6 -43 9 -39L8 -34L1 -33Z"
+                />
+              ))}
+            </>
+          )}
           <path
             fill={paint("Hips", "Hip flexors", "Glutes")}
             d="M-1 -3L17 -11Q29 6 13 14L0 9Z"

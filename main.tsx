@@ -192,9 +192,7 @@ function App({ d }: { d: Data }) {
               " (" +
               (i.skip
                 ? "skipped"
-                : logs.filter((l) => l.item === i.id).length +
-                  "/" +
-                  progress(d, i).target) +
+                : progress(d, i).credited + "/" + progress(d, i).target) +
               ")",
           )
           .join(", ") +
@@ -335,7 +333,15 @@ function App({ d }: { d: Data }) {
               ? "Skipped"
               : (i.count > 1 || !timed ? i.count + " × " : "") +
                 i.target +
-                (timed ? " min" : e.type === 2 ? " / side" : "")}
+                (e.id === "side"
+                  ? " min each side"
+                  : timed
+                    ? " min"
+                    : e.type === 2
+                      ? e.category === "Carry" && !i.perSide
+                        ? " combined"
+                        : " / side"
+                      : "")}
           </span>
         </div>
         {!editable && (i.distance || i.load || i.duration) && (

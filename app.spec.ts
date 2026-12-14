@@ -1,3 +1,4 @@
+import { button, jump } from "./ui";
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 for (const width of [320, 390, 430, 1280])
@@ -75,7 +76,10 @@ test("recover draft inputs, switch cardio and log each side", async ({
   await p.getByLabel("Select campaign").selectOption("original");
   await click("Sunday");
   await click("Start workout");
-  await click("Use StairMaster");
+  await click("Substitute");
+  await p
+    .getByLabel("Substitute exercise")
+    .selectOption({ label: "StairMaster" });
   await p.getByLabel("floors").fill("24");
   await p.reload();
   await expect(p.getByLabel("floors")).toHaveValue("24");
@@ -83,13 +87,16 @@ test("recover draft inputs, switch cardio and log each side", async ({
   await stairs.getByLabel("min", { exact: true }).fill("10");
   await stairs.getByLabel("level").fill("5");
   await stairs.getByText("Log time").click();
-  await expect(stairs.getByText(/24 floors/)).toBeVisible();
+  await jump(p, "StairMaster");
+  await expect(p.getByText(/24 floors/)).toBeVisible();
+  await button(p, "+ Add exercise").click();
   await p
-    .getByLabel("+ Add exercise")
+    .getByLabel("Add exercise")
     .selectOption({ label: "One-arm dumbbell row" });
   await p.getByLabel("left reps", { exact: true }).fill("8");
   await p.getByLabel("right reps", { exact: true }).fill("9");
   await p.locator("article").last().getByText("Log set").click();
+  await jump(p, "One-arm");
   await expect(p.getByText(/8 left reps/)).toBeVisible();
 });
 

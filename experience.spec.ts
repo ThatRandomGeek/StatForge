@@ -1,3 +1,4 @@
+import { button } from "./ui";
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 const click = (p: Page, name: string) =>
@@ -9,15 +10,17 @@ async function backup(p: Page) {
 }
 test.beforeEach(async ({ page: p }) => {
   await p.goto("/");
-  await p.getByText("v0.1.2").waitFor();
+  await p.getByText("v0.1.3").waitFor();
 });
 test("quick sets, edits, timer recovery and summary", async ({ page: p }) => {
   await p.setViewportSize({ width: 320, height: 660 });
   await click(p, "Sunday");
   await click(p, "Start workout");
-  const press = p.locator("article").nth(1);
-  await press.getByText("Form & equipment").click();
-  await expect(press.getByText(/flat bench/)).toBeVisible();
+  await click(p, "Skip");
+  const press = p.locator("article");
+  await click(p, "Open exercise guide");
+  await expect(press.getByText(/flat bench/).first()).toBeVisible();
+  await click(p, "Close guide");
   await press.getByLabel("reps", { exact: true }).fill("8");
   await click(p, "Increase reps");
   await click(p, "Decrease reps");
@@ -34,20 +37,23 @@ test("quick sets, edits, timer recovery and summary", async ({ page: p }) => {
   await expect(p.getByText(/Rest [45]\ds|Rest 60s/)).toBeVisible();
   await click(p, "Skip rest");
   await click(p, "Log set");
+  await click(p, "Skip rest");
+  await click(p, "Previous Exercise");
   await click(p, "Undo");
   await click(p, "Edit set");
   await click(p, "Increase reps");
   await click(p, "Save changes");
   await expect(press.getByText(/9 reps/)).toBeVisible();
+  await button(p, "+ Add exercise").click();
   await p
-    .getByLabel("+ Add exercise")
+    .getByLabel("Add exercise")
     .selectOption({ label: "One-arm dumbbell row" });
   const row = p.locator("article").last();
   await row.getByLabel("left reps", { exact: true }).fill("4");
   await row.getByLabel("right reps", { exact: true }).fill("6");
   await row.getByLabel("lb per dumbbell", { exact: true }).fill("10");
   await row.getByText("Log set").click();
-  await click(p, "Skip");
+
   expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
     320,
   );
@@ -102,7 +108,7 @@ test("measurement history and guarded restore", async ({ page: p }) => {
   await expect(p.getByText(/161 lb .*\+1 since first/)).toBeVisible();
   await click(p, "Settings");
   const data = await backup(p);
-  expect(data.version).toBe("0.1.2");
+  expect(data.version).toBe("0.1.3");
   const upload = (raw: unknown) =>
     p.getByLabel("Restore JSON backup").setInputFiles({
       name: "backup.json",
@@ -206,15 +212,14 @@ test("custom increment, timer presets, substitution and bodyweight", async ({
   await click(p, "Train");
   await click(p, "Sunday");
   await click(p, "Start workout");
+  await click(p, "Skip");
   await click(p, "Increase lb per dumbbell");
   await expect(
     p.getByLabel("lb per dumbbell", { exact: true }).first(),
   ).toHaveValue("2.5");
-  await p
-    .getByLabel("Replace", { exact: true })
-    .nth(1)
-    .selectOption({ label: "Push-up" });
-  const push = p.locator("article").nth(1);
+  await click(p, "Substitute");
+  await p.getByLabel("Substitute exercise").selectOption({ label: "Push-up" });
+  const push = p.locator("article");
   await push.getByLabel("reps", { exact: true }).fill("5");
   await push.getByLabel("lb", { exact: true }).fill("0");
   await push.getByText("Log set").click();
@@ -248,8 +253,13 @@ test("custom guidance and local reference survive an offline reload", async ({
   await p.reload();
   await click(p, "Sunday");
   await click(p, "Start workout");
-  await p.getByLabel("+ Add exercise").selectOption({ label: "Demo squat" });
-  await card.getByText("Form & equipment").click();
+  await button(p, "+ Add exercise").click();
+  await p.getByLabel("Add exercise").selectOption({ label: "Demo squat" });
+  await click(p, "Open exercise guide");
+  await expect(card.locator(".diagram")).toContainText("Text guide");
   await expect(card.getByText("Keep both feet planted.")).toBeVisible();
-  await expect(card.locator("img")).toHaveJSProperty("naturalWidth", 192);
+  await expect(card.locator("dialog img")).toHaveJSProperty(
+    "naturalWidth",
+    192,
+  );
 });
