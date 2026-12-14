@@ -1,3 +1,4 @@
+import { Illustration, starting } from "./illustration";
 import { Photo, Guidance, Disclosure } from "./gym";
 import { categories, modes, methods } from "./catalog";
 import { useState } from "react";
@@ -145,7 +146,7 @@ export const paired = (e: Exercise) =>
       "farmer",
       "hold",
     ].includes(e.id));
-function guide(e: Exercise) {
+export function guide(e: Exercise) {
   const [primary, secondary, cue, mistake] = guides[Number(e.id)] ?? [];
   return { primary, secondary, cue, mistake, ...e };
 }
@@ -153,6 +154,8 @@ export function Guide({ d, e }: { d: Data; e: Exercise }) {
   const g = guide(e);
   return (
     <Disclosure className="guide" title="Form & equipment">
+      <Illustration e={g} />
+      <p>{starting(e.id)}</p>
       <p>
         {d.equipment.find((x) => x.id === e.gear)?.name}{" "}
         {e.gear === "1" && (paired(e) ? "· pair" : "· single")} · Primary ·{" "}

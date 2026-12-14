@@ -131,7 +131,6 @@ const schema = z.object({
       restPaused: num.optional(),
       notice: key.optional(),
       recoveryFrom: key.optional(),
-      lastLog: time.optional(),
       guided: z.boolean().optional(),
       start: time,
       end: time,

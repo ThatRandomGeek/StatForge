@@ -1,3 +1,5 @@
+import { advance, progress, recount } from "./completion";
+import { Work } from "./work";
 import { description, load, progression, progressNote } from "./metrics";
 import { paired } from "./library";
 import { modes, resistance, tracking } from "./catalog";
@@ -6,6 +8,7 @@ import { pounds, type Data } from "./schema";
 import { useEffect, useState } from "react";
 import { id, type Session, type Entry, type Log } from "./data";
 import type { Props } from "./library";
+export const submissions = new WeakMap<Entry, number>();
 export function Rest({ d, save }: Props) {
   return (
     <>
@@ -113,13 +116,17 @@ export function Logger({
   fields,
   current,
   details,
+  blocked = false,
 }: {
+  blocked?: boolean;
   s: Session;
   i: Entry;
   fields: string[];
   current: Log[];
   details: (l: Log) => string;
 } & Props) {
+  const [extra, requestExtra] = useState(false);
+  const state = progress(d, i, current);
   const [edit, setEdit] = useState<Log>();
   const e = d.exercises.find((x) => x.id === i.exercise)!;
   const method = tracking(e),
@@ -151,7 +158,32 @@ export function Logger({
     defaults["duration sec"] = i.duration;
   if (i.load && fields.some((k) => k.includes("lb")))
     defaults[fields.find((k) => k.includes("lb"))!] = i.load;
-  const prev = { ...current.at(-1)?.values };
+  const comparable = [...d.sets, ...d.cardio]
+    .reverse()
+    .find(
+      (l) =>
+        l.exercise === e.id &&
+        l.gym === (s.gym ?? d.gym) &&
+        l.mode === mode &&
+        l.method === method &&
+        l.gear === e.gear,
+    );
+  const prev = { ...comparable?.values };
+  for (const k of fields)
+    if (k.includes("reps")) defaults[k] = i.target.match(/\d+/)?.[0] ?? "";
+  if (timed && !isNaN(+i.target)) defaults.min = i.target;
+  if ((sled || carry) && fields.includes("ft per trip")) {
+    if (!comparable && carry && s.gym === "bartolo")
+      defaults["ft per trip"] = "60";
+    if (
+      i.distance &&
+      !current.length &&
+      (!comparable || i.distance !== "30" || !i.estimated)
+    )
+      prev["ft per trip"] = i.distance;
+  }
+  if (state.both && !edit) prev.side = state.nextSide;
+
   for (const k of ["RIR", "RPE", "technique", "notes"]) delete prev[k];
 
   const draft = {
@@ -206,6 +238,7 @@ export function Logger({
               if (s.end && !confirm("Remove this set from history?")) return;
               d.sets = d.sets.filter((x) => x !== l);
               d.cardio = d.cardio.filter((x) => x !== l);
+              if (s.guided) recount(d, s);
               if (s.end) rebuildRecords(d);
               if (edit?.id === l.id) setEdit(undefined);
               save();
@@ -215,11 +248,23 @@ export function Logger({
           </button>
         </div>
       ))}
-      {!i.skip && (!s.end || edit) && (
+      {!s.end && state.done && !edit && !extra && (
+        <button className="gold extra" onClick={() => requestExtra(true)}>
+          Add Extra Set
+        </button>
+      )}
+      {(edit || (!s.end && !blocked && (!state.resolved || extra))) && (
         <form
           className={timed ? "" : "quick"}
           onSubmit={(ev) => {
             ev.preventDefault();
+            if (
+              !edit &&
+              (!s.running ||
+                s.cursor !== i.id ||
+                performance.now() - (submissions.get(i) ?? -Infinity) < 400)
+            )
+              return;
             const values = Object.fromEntries(
               [...fields, ...extraFields.filter((k) => draft[k])].map((k) => [
                 k,
@@ -252,9 +297,18 @@ export function Logger({
               );
               mark(undefined);
               setMode(undefined);
+              if (s.guided) {
+                recount(d, s);
+                if (!s.end && !state.resolved && progress(d, i).done)
+                  advance(d, s, i, false);
+              }
               if (s.end) rebuildRecords(d);
               setEdit(undefined);
             } else {
+              submissions.set(i, performance.now());
+              const optional = state.done;
+              requestExtra(false);
+              delete i.work;
               (cardio ? d.cardio : d.sets).push({
                 id: id(),
                 session: s.id,
@@ -272,8 +326,12 @@ export function Logger({
                 : values["rest sec"]
                   ? +values["rest sec"]
                   : d.seconds;
-              if (!cardio && d.auto && rest) s.rest = Date.now() + rest * 1000;
+              if (!cardio && d.auto && rest) {
+                delete s.restPaused;
+                s.rest = Date.now() + rest * 1000;
+              }
               delete i.draft;
+              if (!optional && progress(d, i).done) advance(d, s, i, true);
             }
             save();
           }}
@@ -284,7 +342,7 @@ export function Logger({
               original load had no explicit method.
             </p>
           )}
-          {showMode && (
+          {showMode && e.id !== "stepup" && (
             <label className="full">
               Resistance mode
               <select
@@ -306,6 +364,24 @@ export function Logger({
               </select>
             </label>
           )}
+          {carry && fields.includes("ft per trip") && s.gym === "bartolo" && (
+            <div className="trip full">
+              <button
+                type="button"
+                aria-pressed={draft["ft per trip"] === "30"}
+                onClick={() => change("ft per trip", "30")}
+              >
+                One way · 30 ft
+              </button>
+              <button
+                type="button"
+                aria-pressed={draft["ft per trip"] === "60"}
+                onClick={() => change("ft per trip", "60")}
+              >
+                Round trip · 60 ft
+              </button>
+            </div>
+          )}
           {sled && (
             <label className="full">
               <input
@@ -323,6 +399,7 @@ export function Logger({
             </label>
           )}
           {fields.map((k, j) => {
+            if (e.id === "stepup" && k === "lb" && mode === 5) return null;
             if (k === "side")
               return (
                 <label key={k}>
@@ -374,7 +451,20 @@ export function Logger({
             }
             return (
               <div key={k} className="field">
-                <label htmlFor={i.id + j}>{label}</label>
+                <label htmlFor={i.id + j}>
+                  {(
+                    {
+                      "lb per implement":
+                        e.gear === "1" ? "Weight / hand (lb)" : "Weight (lb)",
+                      implements: e.gear === "1" ? "Dumbbells" : "Implements",
+                      "ft per trip": "Feet / trip",
+                      "duration sec": "Work (sec)",
+                      "rest sec": "Rest (sec)",
+                      trips: "Trips",
+                      min: "Minutes",
+                    } as Record<string, string>
+                  )[k] ?? label}
+                </label>
                 <div className="step">
                   {quick && control(-1)}
                   <input
@@ -417,6 +507,36 @@ export function Logger({
               </div>
             );
           })}
+          {(sled || carry) && (
+            <div className="live full">
+              {carry
+                ? Number(draft.implements || 0) *
+                    Number(draft["lb per implement"] || 0) +
+                  " lb combined"
+                : draft["empty sled lb"]
+                  ? Number(draft["added plates lb"]) +
+                    Number(draft["empty sled lb"]) +
+                    " lb combined"
+                  : "Empty weight unknown"}
+              {fields.includes("trips") &&
+                " · " +
+                  Number(draft.trips) * Number(draft["ft per trip"] || 0) +
+                  " ft total"}
+            </div>
+          )}
+          {!edit &&
+            (timed || fields.includes("duration sec") || method === 8) && (
+              <Work
+                i={i}
+                save={save}
+                onTime={(n) =>
+                  change(
+                    timed ? "min" : method === 8 ? "work sec" : "duration sec",
+                    String(timed ? +(n / 60).toFixed(3) : n),
+                  )
+                }
+              />
+            )}
           <details className="full effort">
             <summary>Effort, technique & notes</summary>
             {["RIR", "RPE"].map((k) => (
@@ -451,17 +571,22 @@ export function Logger({
               />
             </label>
           </details>
-          <button className="gold">
+          <button disabled={!!i.work?.since && !edit} className="gold primary">
             {edit
               ? "Save changes"
               : functional
                 ? "Log effort"
-                : current.length >= i.count
-                  ? "Add extra set"
+                : extra
+                  ? "Log extra set"
                   : timed
                     ? "Log time"
                     : "Log set"}
           </button>
+          {extra && !edit && (
+            <button type="button" onClick={() => requestExtra(false)}>
+              Cancel extra set
+            </button>
+          )}
           {edit && (
             <button
               type="button"

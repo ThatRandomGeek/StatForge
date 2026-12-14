@@ -54,3 +54,17 @@ new MutationObserver((records) => {
 });
 window.addEventListener("resize", discover);
 discover();
+
+// Mobile browsers may shrink only the visual viewport for the software keyboard.
+function keyboard() {
+  const viewport = window.visualViewport;
+  const input = document.activeElement;
+  const typing =
+    !!viewport &&
+    innerHeight - viewport.height > 120 &&
+    input?.matches("input,textarea");
+  document.body.classList.toggle("typing", !!typing);
+  if (typing) input?.scrollIntoView({ block: "center" });
+}
+window.visualViewport?.addEventListener("resize", keyboard);
+window.addEventListener("focusout", () => requestAnimationFrame(keyboard));

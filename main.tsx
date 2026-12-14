@@ -1,8 +1,10 @@
+import { Guided } from "./guided";
+import { prepare, pauseWork, progress } from "./completion";
 import { available, modes, tracking } from "./catalog";
-import { CircuitSettings, Round } from "./circuit";
+import { CircuitSettings } from "./circuit";
 import { FunctionalStats } from "./report";
 import { Gym } from "./gym";
-import { Library, Guide } from "./library";
+import { Library } from "./library";
 import { Logger, Rest, useDeadline, rebuildRecords } from "./logging";
 import { Restore, Summary, Character, round } from "./report";
 import { pounds, fieldsFor } from "./schema";
@@ -154,6 +156,7 @@ function App({ d }: { d: Data }) {
         end: 0,
         elapsed: 0,
         rest: 0,
+        guided: true,
         gym: d.gym,
         routine: routine.id,
         circuit:
@@ -169,17 +172,42 @@ function App({ d }: { d: Data }) {
           round: i.circuit ? 0 : undefined,
         })),
       });
+      prepare(d, d.sessions.at(-1)!);
       save();
     }
     go(2);
   }
   function finish(s: Session) {
-    if (s.end || !confirm("Finish this workout? Only logged sets will count."))
-      return;
+    const unfinished = s.items.filter(
+      (i) => !i.replaced && !progress(d, i).done,
+    );
+    const warning = unfinished.length
+      ? "Unfinished exercises (" +
+        unfinished.length +
+        "): " +
+        unfinished
+          .map(
+            (i) =>
+              exercise(i.exercise).name +
+              " (" +
+              (i.skip
+                ? "skipped"
+                : logs.filter((l) => l.item === i.id).length +
+                  "/" +
+                  progress(d, i).target) +
+              ")",
+          )
+          .join(", ") +
+        ". Finish early and keep all logged work?"
+      : "Finish this workout and save your summary?";
+    if (s.end || !confirm(warning)) return;
     s.elapsed = elapsed(s);
     s.running = 0;
     s.end = Date.now();
-    s.items.forEach((i) => delete i.draft);
+    s.items.forEach((i) => {
+      pauseWork(i);
+      delete i.draft;
+    });
     rebuildRecords(d);
     save();
     show(s.id);
@@ -248,13 +276,9 @@ function App({ d }: { d: Data }) {
       </select>
     );
   }
-  function item(i: Entry, n: number, mode: "edit" | "view" | "log") {
+  function item(i: Entry, n: number, mode: "edit" | "view") {
     const e = exercise(i.exercise),
       Icon = e.type >= 3 ? Footprints : e.type === 1 ? Timer : Dumbbell;
-    const past = done.find((s) =>
-      logs.some((l) => l.session === s.id && l.exercise === e.id),
-    );
-    const current = logs.filter((l) => l.item === i.id);
     const fields = fieldsFor(e);
     const timed = fields[0] === "min";
     const editable = mode === "edit",
@@ -327,6 +351,19 @@ function App({ d }: { d: Data }) {
         )}
         {editable && (
           <>
+            {e.category === "Carry" && e.type === 2 && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={!!i.perSide}
+                  onChange={() => {
+                    i.perSide = !i.perSide;
+                    save();
+                  }}
+                />
+                Target per side (off = combined, balanced)
+              </label>
+            )}
             {routine.circuit && (
               <label>
                 <input
@@ -374,57 +411,7 @@ function App({ d }: { d: Data }) {
             </details>
           </>
         )}
-        {mode === "log" && (
-          <>
-            <Guide e={e} d={d} />
-            {i.exercise === "6" &&
-              available(d, exercise("16")) &&
-              !current.length && (
-                <button
-                  onClick={() => {
-                    i.exercise = "16";
-                    delete i.draft;
-                    save();
-                  }}
-                >
-                  Use StairMaster
-                </button>
-              )}
-            {past && (
-              <p>
-                Previous ·{" "}
-                {logs
-                  .filter((l) => l.session === past.id && l.exercise === e.id)
-                  .map(details)
-                  .join(" / ")}
-              </p>
-            )}
-            <Logger
-              key={e.id}
-              d={d}
-              save={save}
-              s={active!}
-              i={i}
-              current={current}
-              fields={fields}
-              details={details}
-            />
-          </>
-        )}
-        {mode === "log" && !!current.length && (
-          <details>
-            <summary>Substitute remaining work</summary>
-            {picker((v) => {
-              const s = active!;
-              s.items.splice(s.items.indexOf(i) + 1, 0, {
-                ...entry(v, Math.max(1, i.count - current.length), "easy"),
-                circuit: i.circuit,
-                round: i.round,
-              });
-            }, "Choose substitute")}
-          </details>
-        )}
-        {mode !== "view" && !current.length && (
+        {editable && (
           <div className="actions">
             {picker((v) => {
               i.exercise = v;
@@ -446,23 +433,10 @@ function App({ d }: { d: Data }) {
               delete i.draft;
               i.skip = false;
             }, "Replace")}
-            {!editable && (
-              <button
-                onClick={() => {
-                  i.skip = !i.skip;
-                  save();
-                }}
-              >
-                {i.skip ? "Restore" : "Skip"}
-              </button>
-            )}
             <button
               onClick={() => {
-                if (editable)
-                  d.routineExercises = d.routineExercises.filter(
-                    (x) => x !== i,
-                  );
-                else active!.items = active!.items.filter((x) => x !== i);
+                d.routineExercises = d.routineExercises.filter((x) => x !== i);
+
                 save();
               }}
             >
@@ -575,7 +549,7 @@ function App({ d }: { d: Data }) {
       )}
     </section>
   );
-  const progress = (
+  const weeklyPanel = (
     <section>
       <div className="row">
         <h2>This Week</h2>
@@ -636,7 +610,7 @@ function App({ d }: { d: Data }) {
               );
             })}
           </nav>
-          <small>v0.1.2</small>
+          <small>v0.1.3</small>
         </div>
       </header>
       <main>
@@ -645,7 +619,7 @@ function App({ d }: { d: Data }) {
             Save failed. Tap to retry before closing.
           </button>
         )}
-        {page !== 0 && <h1>{pages[page]}</h1>}
+        {page !== 0 && !(page === 2 && active) && <h1>{pages[page]}</h1>}
         {page === 0 && (
           <>
             <div className="row">
@@ -663,7 +637,7 @@ function App({ d }: { d: Data }) {
               {hero}
               <aside>
                 {calendar}
-                {progress}
+                {weeklyPanel}
                 <section>
                   <h2>Functional Training</h2>
                   <FunctionalStats d={d} sessions={done} />
@@ -686,74 +660,14 @@ function App({ d }: { d: Data }) {
               {hero}
             </>
           ) : (
-            <>
-              <section className="sticky">
-                <strong>
-                  {active.name} · {clock(elapsed(active))}
-                </strong>
-                <div className="actions">
-                  <button
-                    onClick={() => {
-                      if (active.running) {
-                        active.elapsed = elapsed(active);
-                        active.running = 0;
-                      } else active.running = Date.now();
-                      save();
-                    }}
-                  >
-                    {active.running ? "Pause" : "Resume"}
-                  </button>
-                  <button className="gold" onClick={() => finish(active)}>
-                    Finish
-                  </button>
-                </div>
-                {active.rest > Date.now() && (
-                  <div className="actions">
-                    <strong>
-                      Rest {Math.ceil((active.rest - Date.now()) / 1000)}s
-                    </strong>
-                    <button
-                      onClick={() => {
-                        active.rest += 30000;
-                        save();
-                      }}
-                    >
-                      +30s
-                    </button>
-                    <button
-                      onClick={() => {
-                        active.rest = 0;
-                        save();
-                      }}
-                    >
-                      Skip rest
-                    </button>
-                  </div>
-                )}
-              </section>
-              <section>
-                <details>
-                  <summary>
-                    Logging settings · {d.auto ? d.seconds + "s" : "rest off"}
-                  </summary>
-                  {rest}
-                </details>
-                <p>
-                  Keep 3–4 reps in reserve. Stop before failure. Rest longer or
-                  finish early at any time.
-                </p>
-                <fieldset disabled={!active.running}>
-                  {active.circuit && <Round d={d} s={active} save={save} />}
-                  {active.items
-                    .filter(
-                      (i) =>
-                        !i.circuit || i.round === active.circuit?.completed,
-                    )
-                    .map((i, n) => item(i, n, "log"))}
-                  {picker((v) => active.items.push(entry(v)), "+ Add exercise")}
-                </fieldset>
-              </section>
-            </>
+            <Guided
+              s={active}
+              d={d}
+              save={save}
+              details={details}
+              elapsed={clock(elapsed(active))}
+              finish={() => finish(active)}
+            />
           ))}
         {page === 3 && (
           <section>
@@ -776,7 +690,11 @@ function App({ d }: { d: Data }) {
                       ? "Round " + (i.round + 1) + " · "
                       : ""}
                     {exercise(i.exercise).name}
-                    {i.skip ? " · Skipped" : ""}
+                    {s.guided
+                      ? " · " + progress(d, i).status
+                      : i.skip
+                        ? " · Skipped"
+                        : ""}
                     <Logger
                       d={d}
                       save={save}
@@ -795,7 +713,7 @@ function App({ d }: { d: Data }) {
         {page === 4 && (
           <>
             <Character d={d} save={save} />
-            {progress}
+            {weeklyPanel}
             <section>
               <h2>All Time</h2>
               <p>
