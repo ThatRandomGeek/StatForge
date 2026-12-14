@@ -1,12 +1,18 @@
 # Offline schema and future Google Sheets design
 
-StatForge 0.1.2 is local only. The StorageAdapter interface in data.ts separates the React application from the IndexedDB snapshot. It uses database statforge, store state and the existing v1 key. The snapshot version is independent of the IndexedDB version. No remote adapter, OAuth client, API key or upload is present.
+StatForge 0.1.3 is local only. The StorageAdapter interface in data.ts separates the React application from the IndexedDB snapshot. It uses database statforge, store state and the existing v1 key. The snapshot version is independent of the IndexedDB version. No remote adapter, OAuth client, API key or upload is present.
 
 ## Migration
 
-schema.ts parses unversioned 0.1.0, 0.1.1 and 0.1.2 snapshots. The older seven routines stay first in their original order and the new seven follow them. Catalog IDs are stable strings and user records use UUIDs. The installer matches existing named exercises and equipment before adding defaults. It associates the supplied inventory with Bartolo Forte. Legacy equipment availability flags are retained separately from the new profile assignments. Existing completed logs keep their original lb or kg strings. Old draft kg inputs convert to lb for continued entry. Historical loads without explicit mode are labelled in History and excluded from known-load volume. Editing such a set explicitly assigns a method. Old records remain separate from newly measured performance.
+schema.ts parses unversioned 0.1.0, 0.1.1, 0.1.2 and 0.1.3 snapshots. The older seven routines stay first in their original order and the new seven follow them. Catalog IDs are stable strings and user records use UUIDs. The installer matches existing named exercises and equipment before adding defaults. It associates the supplied inventory with Bartolo Forte. Legacy equipment availability flags are retained separately from the new profile assignments. Existing completed logs keep their original lb or kg strings. Old draft kg inputs convert to lb for continued entry. Historical loads without explicit mode are labelled in History and excluded from known-load volume. Editing such a set explicitly assigns a method. Old records remain separate from newly measured performance.
 
 settings/local and table/id entries in the metadata map have createdAt, updatedAt (Unix milliseconds), status and optional deleted flag. Migration time is the first local tracking timestamp for old rows. Original session and measurement dates remain the event times. Deletions leave metadata tombstones. The current app uses local status only. A local restore replaces the whole snapshot, including metadata. Export a backup before restoring.
+
+### Guided workouts in 0.1.3
+
+Only unfinished sessions enter the guided flow on upgrade. The cursor points to the first unresolved item. Each missing planned round gets a stable ID and its own item IDs. Completion is derived from the item’s saved logs, including side balance. A skipped station allows navigation but does not earn a completed round. Completed pre-upgrade sessions keep their recorded round counts. Work uses accumulated milliseconds and a running timestamp. Rest uses a deadline or a paused remainder. The UI stores its place separately from effort values.
+
+The equipment keys second, belt, shrug, step, ball and neck survive the inventory corrections. The former shrug entry now identifies the Ground Base Jammer. Its two exercises use added plates. Station two has a separate exercise and equipment ID. Unchanged factory medicine ball entries become a light farmer’s carry on Friday and low step-ups on Saturday. Edits to those targets are retained and unavailable equipment is filtered when starting a session. Exercise diagrams ship in code and never occupy owner image fields. Carry distances in older logs are already feet per trip. No doubling, scaling, reseeding or personal record rebuild occurs during migration.
 
 ## Proposed worksheets
 
@@ -16,13 +22,13 @@ Each worksheet should include a stable text ID plus createdAt, updatedAt, delete
 | --- | --- |
 | Settings | active gym and campaign, rest seconds, automatic rest, vibration, increment, schema version |
 | Gyms | name |
-| Equipment | name, verification, disabled, image reference |
+| Equipment | name, category, verification, excluded, disabled, image reference |
 | GymEquipment | gym ID, equipment ID, assignment using a composite key |
 | Exercises | name, primary and secondary muscles, equipment ID, required accessory IDs, tracking method, category, resistance mode, unilateral execution, cues, mistakes, safety, alternative, difficulty, image reference, archive flag |
 | Routines | campaign, weekday, name, minutes, rest, circuit ID |
-| RoutineExercises | routine ID, exercise ID, order, count, target, distance in feet, estimate flag, seconds, load, optional and circuit flags |
-| Sessions | routine ID, gym ID, name, start, end, elapsed, running and rest timestamps, notes |
-| SessionItems | session ID, exercise ID, order, copied targets, skip, round index, draft values |
+| RoutineExercises | routine ID, exercise ID, order, count, target, distance in feet, estimate flag, seconds, load, per-side, optional and circuit flags |
+| Sessions | routine ID, gym ID, name, start, end, elapsed, running and rest timestamps, paused rest, guided cursor, notice and recovery item IDs, notes |
+| SessionItems | session ID, exercise ID, order, copied targets, skip, round index, draft values, substitution links, work timer |
 | Circuits | routine or session ID, target, completed, between-station and between-round rest seconds |
 | Rounds | circuit ID, ordinal, completion |
 | Sets | session, item, exercise, gym, equipment and round IDs, mode, method, implements, reps per side, original load and unit, stack selection, RIR, RPE, technique, notes |

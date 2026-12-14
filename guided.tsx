@@ -1,0 +1,491 @@
+import { useLayoutEffect, useRef, useState } from "react";
+import {
+  ListChecks,
+  ChevronLeft,
+  ChevronRight,
+  ArrowLeftRight,
+  Check,
+  ZoomIn,
+} from "lucide-react";
+import { entry, type Entry, type Log, type Session } from "./data";
+import { fieldsFor } from "./schema";
+import { available, safety, tracking } from "./catalog";
+import {
+  addRound,
+  advance,
+  adjacent,
+  logsFor,
+  order,
+  pauseWork,
+  progress,
+  recount,
+} from "./completion";
+import { Logger, Rest, submissions } from "./logging";
+import { Summary } from "./report";
+import { guide, type Props } from "./library";
+import { Guidance } from "./gym";
+import { Illustration, starting } from "./illustration";
+import { distance, round } from "./metrics";
+
+type Active = Props & { s: Session };
+export function Guided({
+  d,
+  s,
+  save,
+  finish,
+  elapsed,
+  details,
+}: Active & {
+  finish: () => void;
+  elapsed: string;
+  details: (l: Log) => string;
+}) {
+  const [overview, show] = useState(false);
+  const guideModal = useRef<HTMLDialogElement>(null);
+  const [choice, choose] = useState<{
+    action: "Add" | "Substitute";
+    cursor?: string;
+  }>();
+  const picking = choice?.cursor === s.cursor ? choice?.action : undefined;
+  const pick = (action?: "Add" | "Substitute") =>
+    choose(action ? { action, cursor: s.cursor } : undefined);
+  const remaining = s.restPaused ?? Math.max(0, s.rest - Date.now());
+  const recovering = !!(s.recoveryFrom && remaining);
+  const current = s.items.find((i) => i.id === s.cursor);
+  const exercise = (i: Entry) => d.exercises.find((e) => e.id === i.exercise)!;
+  const title = (i: Entry) =>
+    (i.round !== undefined ? "Round " + (i.round + 1) + " · " : "") +
+    exercise(i).name;
+  const status = (i: Entry) => progress(d, i);
+  const index = current ? s.items.indexOf(current) : s.items.length;
+  const prev = s.items[index - 1];
+  const notice = s.items.find((i) => i.id === s.notice);
+  const total = s.items.length,
+    complete = s.items.filter((i) => status(i).done).length;
+  const next = current && adjacent(d, s, current);
+  const e = current && exercise(current),
+    g = e && guide(e);
+  const logs = current ? logsFor(d, current) : [];
+  const p = current && progress(d, current, logs);
+  const old = d.sessions
+    .filter((x) => !!x.end)
+    .reverse()
+    .find((x) =>
+      [...d.sets, ...d.cardio].some(
+        (l) => l.session === x.id && l.exercise === e?.id,
+      ),
+    );
+  const last = old
+    ? [...d.sets, ...d.cardio].filter(
+        (l) => l.session === old.id && l.exercise === e?.id,
+      )
+    : [];
+  function go(i?: Entry) {
+    if (current) pauseWork(current);
+    s.cursor = i?.id ?? "review";
+    delete s.notice;
+    show(false);
+    pick(undefined);
+    save();
+  }
+  function rest(action: number | "pause" | "skip") {
+    if (action === "skip") {
+      if (current) submissions.delete(current);
+      s.rest = 0;
+      delete s.restPaused;
+      delete s.recoveryFrom;
+    } else if (action === "pause") {
+      if (s.restPaused) {
+        s.rest = Date.now() + s.restPaused;
+        delete s.restPaused;
+      } else {
+        s.restPaused = remaining;
+        s.rest = 0;
+      }
+    } else if (s.restPaused) s.restPaused += action * 1000;
+    else s.rest += action * 1000;
+    save();
+  }
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [s.cursor, overview, recovering]);
+
+  const summary = (
+    <div className="exercise-list">
+      {s.items.map((i, n) => {
+        const info = status(i);
+        return (
+          <button
+            key={i.id}
+            onClick={() => go(i)}
+            aria-current={i === current ? "step" : undefined}
+          >
+            <span>
+              {n + 1}. {title(i)}
+            </span>
+            <small>
+              {info.status} · {info.credited}/{info.target}
+            </small>
+          </button>
+        );
+      })}
+    </div>
+  );
+  return (
+    <div className="guided">
+      <section className="training-head">
+        <div className="row">
+          <strong>{s.name}</strong>
+          <time>{elapsed}</time>
+        </div>
+        <progress
+          max={Math.max(1, total)}
+          value={complete}
+          aria-label="Completed exercises"
+        />
+        <div className="row">
+          <span>
+            {current
+              ? "Exercise " + (index + 1) + " / " + total
+              : complete + " / " + total + " done"}
+          </span>
+          <button
+            aria-label="Overview"
+            onClick={() => {
+              show(!overview);
+              pick(undefined);
+            }}
+          >
+            <ListChecks />
+            {overview ? "Close" : "Overview"}
+          </button>
+          <button
+            onClick={() => {
+              if (s.running) {
+                s.elapsed += Date.now() - s.running;
+                s.running = 0;
+                s.items.forEach(pauseWork);
+              } else s.running = Date.now();
+              save();
+            }}
+          >
+            {s.running ? "Pause" : "Resume"}
+          </button>
+          <button className="finish" title="Finish Workout" onClick={finish}>
+            Finish
+          </button>
+        </div>
+        {!!remaining && (
+          <div className="row restbar">
+            <b>Rest {Math.ceil(remaining / 1000)}s</b>
+            <button onClick={() => rest(15)}>+15s</button>
+            <button onClick={() => rest(30)}>+30s</button>
+            <button onClick={() => rest("pause")}>
+              {s.restPaused ? "Resume rest" : "Pause rest"}
+            </button>
+            <button onClick={() => rest("skip")}>Skip rest</button>
+          </div>
+        )}
+      </section>
+      {overview ? (
+        <section>
+          <h2>Workout overview</h2>
+          {summary}
+          <button onClick={() => go()}>Review workout</button>
+        </section>
+      ) : (
+        <>
+          {notice && (
+            <button className="notice" onClick={() => go(notice)}>
+              <Check />
+              {exercise(notice).name} · {status(notice).status}{" "}
+              {status(notice).credited}/{status(notice).target}
+            </button>
+          )}
+          {s.circuit && (
+            <p className="roundline">
+              {s.circuit.completed} of {s.circuit.target} rounds complete{" "}
+              {current?.round !== undefined
+                ? " · Round " + (current.round + 1)
+                : ""}
+            </p>
+          )}
+          {current && e && g && p ? (
+            <article className="page" key={current.id}>
+              <div className="exercise-top">
+                <button
+                  className="diagram"
+                  aria-label="Open exercise guide"
+                  onClick={() => guideModal.current?.showModal()}
+                >
+                  <Illustration e={g} />
+                  <ZoomIn />
+                </button>
+                <div>
+                  <small>
+                    {p.status} {current.optional ? "· Optional" : ""}
+                  </small>
+                  <h2>
+                    <strong>{e.name}</strong>
+                  </h2>
+                  <span>
+                    {p.credited} of {p.target} {p.unit} completed
+                    {logs.length > p.credited &&
+                      (p.done
+                        ? " · " + (logs.length - p.credited) + " extra"
+                        : " · Next: " + p.nextSide)}
+                  </span>
+                  <p>
+                    {current.target}
+                    {e.id === "side"
+                      ? " min each side"
+                      : e.type === 2 && e.category !== "Carry"
+                        ? " / side"
+                        : fieldsFor(e)[0] === "min"
+                          ? " min"
+                          : ""}
+                    {current.distance
+                      ? " · " +
+                        current.distance +
+                        " ft" +
+                        (current.estimated ? " est." : "")
+                      : ""}
+                    {current.duration ? " · " + current.duration + "s" : ""}
+                  </p>
+                  {e.category === "Carry" && e.type === 2 && (
+                    <p>
+                      {current.perSide
+                        ? current.count + " each side"
+                        : "Both sides combined"}{" "}
+                      · L {p.left} / R {p.right}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <div className="muscles">
+                <span>Primary · {g.primary || "—"}</span>
+                <span>Secondary · {g.secondary || "—"}</span>
+              </div>
+              <dialog ref={guideModal} aria-label="Exercise guide">
+                <button
+                  className="close"
+                  onClick={() => guideModal.current?.close()}
+                >
+                  Close guide
+                </button>
+                <h2>{e.name}</h2>
+                <Illustration e={g} />
+                <p>
+                  Primary · {g.primary || "Unspecified"} <br />
+                  Secondary · {g.secondary || "Unspecified"}
+                </p>
+                <b>Starting position</b>
+                <p>{starting(e.id)}</p>
+                <b>Movement</b>
+                <p>{g.cue || "Use your saved exercise instructions."}</p>
+                <p>Avoid · {g.mistake || "Rushing the movement."}</p>
+                <Guidance d={d} e={e} />
+                {e.image && (
+                  <img
+                    className="preview"
+                    src={e.image}
+                    alt={e.name + " reference"}
+                  />
+                )}
+              </dialog>
+              {e.gear === "shrug" || e.id === "stepup" ? (
+                <p>{safety(e)}</p>
+              ) : null}
+              {last.length > 0 && (
+                <details className="previous">
+                  <summary>Previous · {details(last.at(-1)!)}</summary>
+                  {last.map((l) => (
+                    <p key={l.id}>{details(l)}</p>
+                  ))}
+                </details>
+              )}
+              {logs.length > 0 &&
+                ["Sled", "Carry"].includes(e.category ?? "") && (
+                  <p className="aggregate">
+                    {[
+                      fieldsFor(e).includes("trips") &&
+                        round(logs.reduce((n, l) => n + distance(l), 0)) +
+                          " ft total",
+                      fieldsFor(e).includes("duration sec") &&
+                        round(
+                          logs.reduce(
+                            (n, l) => n + Number(l.values["duration sec"] || 0),
+                            0,
+                          ),
+                        ) + "s work",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                )}
+              {recovering && !p.resolved ? (
+                <p>
+                  Recovery · Skip rest when ready or wait for the countdown.
+                </p>
+              ) : null}
+              {!s.running && <p>Workout paused. Resume to continue.</p>}
+              <fieldset disabled={!s.running}>
+                <Logger
+                  d={d}
+                  save={save}
+                  s={s}
+                  i={current}
+                  fields={fieldsFor(e)}
+                  current={logs}
+                  details={details}
+                  blocked={recovering}
+                />
+                <div className="turn">
+                  <button
+                    aria-label="Previous Exercise"
+                    disabled={!prev}
+                    onClick={() => go(prev)}
+                  >
+                    <ChevronLeft />
+                    Previous
+                  </button>
+                  {!p.resolved && (
+                    <button
+                      onClick={() => {
+                        pauseWork(current);
+                        current.skip = true;
+                        advance(d, s, current, false);
+                        save();
+                      }}
+                    >
+                      Skip
+                    </button>
+                  )}
+                  {current.skip && (
+                    <button
+                      onClick={() => {
+                        current.skip = false;
+                        save();
+                      }}
+                    >
+                      Restore
+                    </button>
+                  )}
+                  {!p.resolved && (
+                    <button onClick={() => pick("Substitute")}>
+                      <ArrowLeftRight />
+                      Substitute
+                    </button>
+                  )}
+                </div>
+                <button
+                  disabled={!p.resolved}
+                  className="next"
+                  onClick={() => go(next)}
+                >
+                  {next ? "Next · " + title(next) : "Review workout"}
+                  <ChevronRight />
+                </button>
+              </fieldset>
+            </article>
+          ) : (
+            <section>
+              <Summary d={d} s={s} duration={elapsed} save={save} />
+              <p>Review or correct your efforts before finishing.</p>
+              {summary}
+              <button className="gold" onClick={finish}>
+                Finish Workout
+              </button>
+            </section>
+          )}
+          <section className="tools">
+            <div className="actions">
+              <button disabled={!s.running} onClick={() => pick("Add")}>
+                + Add exercise
+              </button>
+              {s.circuit && s.circuit.completed >= s.circuit.target && (
+                <button
+                  onClick={() => {
+                    const first = addRound(s);
+                    order(s);
+                    go(first);
+                  }}
+                >
+                  Add optional round
+                </button>
+              )}
+            </div>
+            {picking && (
+              <select
+                aria-label={picking + " exercise"}
+                value=""
+                onChange={(ev) => {
+                  const x = d.exercises.find((x) => x.id === ev.target.value)!;
+                  const sub = picking === "Substitute" && current;
+                  const i = entry(
+                    x.id,
+                    sub
+                      ? Math.max(1, status(sub).target - status(sub).credited)
+                      : 1,
+                    tracking(x) === 6
+                      ? "10"
+                      : tracking(x) === 0
+                        ? "10–15"
+                        : "easy",
+                  );
+                  if (sub) {
+                    sub.replaced = i.id;
+                    i.substituteOf = sub.id;
+                    i.circuit = sub.circuit;
+                    i.round = sub.round;
+                    s.items.splice(index + 1, 0, i);
+                  } else s.items.push(i);
+                  go(i);
+                }}
+              >
+                <option value="" disabled>
+                  {picking} exercise
+                </option>
+                {d.exercises
+                  .filter((x) => !x.archived && available(d, x))
+                  .map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.name}
+                    </option>
+                  ))}
+              </select>
+            )}
+            <details>
+              <summary>
+                Logging settings · {d.auto ? d.seconds + "s" : "rest off"}
+              </summary>
+              <Rest d={d} save={save} />
+              {current &&
+                !logs.length &&
+                !current.circuit &&
+                !current.substituteOf &&
+                !current.replaced && (
+                  <button
+                    disabled={!s.running}
+                    onClick={() => {
+                      if (
+                        !confirm(
+                          "Remove this unlogged exercise from this workout?",
+                        )
+                      )
+                        return;
+                      s.items.splice(index, 1);
+                      recount(d, s);
+                      go(next);
+                    }}
+                  >
+                    Remove exercise
+                  </button>
+                )}
+            </details>
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

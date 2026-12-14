@@ -1,3 +1,4 @@
+import { progress, logsFor } from "./completion";
 import { external, functional } from "./metrics";
 import { stamp } from "./metadata";
 import { useState } from "react";
@@ -53,9 +54,28 @@ export function Summary({
           {s.circuit.completed} of {s.circuit.target} rounds complete
         </p>
       )}
+      {s.guided && (
+        <p>
+          {s.items.filter((i) => progress(d, i).done).length} completed ·{" "}
+          {
+            s.items.filter((i) => !progress(d, i).done && logsFor(d, i).length)
+              .length
+          }{" "}
+          partial · {s.items.filter((i) => i.skip).length} skipped ·{" "}
+          {
+            s.items.filter((i) => progress(d, i).status === "Not started")
+              .length
+          }{" "}
+          not started
+        </p>
+      )}
       <FunctionalStats d={d} sessions={[s]} compact />
       <p>
-        {duration} · {t.completed} exercises · {t.sets} sets
+        {duration} ·{" "}
+        {s.guided
+          ? s.items.filter((i) => progress(d, i).done).length
+          : t.completed}{" "}
+        exercises · {t.sets} sets
       </p>
       <p>
         {t.reps} reps · {t.volume} lb lifted

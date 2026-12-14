@@ -151,13 +151,15 @@ export function Gym({ d, save }: Props) {
           title={
             <>
               {g.name} ·{" "}
-              {g.disabled
-                ? "Disabled"
-                : g.unverified
-                  ? "Unverified"
-                  : g.gyms?.includes(d.gym)
-                    ? "Available"
-                    : "Unavailable"}
+              {g.excluded
+                ? "Excluded by owner"
+                : g.disabled
+                  ? "Disabled"
+                  : g.unverified
+                    ? "Unverified"
+                    : g.gyms?.includes(d.gym)
+                      ? "Available"
+                      : "Unavailable"}
             </>
           }
         >
@@ -206,6 +208,7 @@ export function Gym({ d, save }: Props) {
             />
             Disabled in all gyms
           </label>
+          {g.category && <p>{g.category}</p>}
           <Photo target={g} save={save} />
         </Disclosure>
       ))}
@@ -240,12 +243,17 @@ export function Guidance({ d, e }: { d: Props["d"]; e: Exercise }) {
       <p>Solo · {safety(e)}</p>
       <p>
         Alternative ·{" "}
-        {e.alternative ??
-          (e.type >= 3
-            ? "Comfortable walking"
-            : e.gear === "1"
-              ? "Cable exercise for the same muscle group"
-              : "Bodyweight variation or rest")}
+        {e.id === "1" &&
+        d.exercises.some(
+          (x) => x.id === "jammer" && !x.archived && available(d, x),
+        )
+          ? "Standing bilateral jammer press"
+          : (e.alternative ??
+            (e.type >= 3
+              ? "Comfortable walking"
+              : e.gear === "1"
+                ? "Cable exercise for the same muscle group"
+                : "Bodyweight variation or rest"))}
       </p>
     </>
   );

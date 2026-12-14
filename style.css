@@ -599,3 +599,376 @@ summary {
     white-space: normal;
   }
 }
+main:has(.guided) {
+  padding-top: 12px;
+}
+.guided {
+  max-width: 690px;
+  margin: auto;
+}
+.guided section,
+.page {
+  border-radius: 13px;
+  margin: 0 0 10px;
+}
+.page {
+  background: linear-gradient(145deg, #23262a, #191b1d);
+  border: 1px solid #494239;
+  padding: 14px;
+}
+.training-head {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 2;
+  padding: 10px 14px;
+  box-shadow: 0 6px 15px #0005;
+}
+.training-head strong {
+  font: 700 17px Cinzel;
+  overflow-wrap: anywhere;
+}
+.training-head time {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.training-head .row {
+  gap: 5px;
+  font-size: 13px;
+}
+.training-head .row span {
+  margin-right: auto;
+}
+.training-head progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  appearance: none;
+  accent-color: var(--gold);
+  margin: 8px 0;
+  background: #404348;
+  border: none;
+  border-radius: 6px;
+  overflow: hidden;
+}
+progress::-webkit-progress-bar {
+  background: #404348;
+}
+progress::-webkit-progress-value {
+  background: var(--gold);
+}
+.guided button {
+  gap: 4px;
+  padding: 8px 11px;
+}
+.training-head button {
+  font-size: 13px;
+  padding: 7px;
+}
+.training-head .finish {
+  color: #dfd8cd;
+  background: transparent;
+}
+.restbar {
+  margin-top: 6px;
+  color: var(--gold);
+  flex-wrap: wrap;
+}
+.notice,
+.next,
+.exercise-list button {
+  width: 100%;
+  text-align: left;
+  justify-content: space-between;
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.exercise-list button {
+  min-height: 51px;
+}
+.exercise-list button[aria-current="step"] {
+  border-color: var(--gold);
+}
+.notice {
+  font-size: 13px;
+  color: #d8e6c3;
+}
+.exercise-top {
+  display: grid;
+  grid-template-columns: clamp(104px, 31vw, 160px) 1fr;
+  gap: 14px;
+  align-items: center;
+}
+.exercise-top h2 {
+  line-height: 1.2;
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+.exercise-top strong {
+  font-size: clamp(18px, 5vw, 24px);
+}
+.exercise-top span,
+.aggregate,
+.live {
+  font-size: 13px;
+  color: var(--gold);
+}
+.exercise-top p,
+.roundline,
+.aggregate {
+  margin: 5px 0;
+}
+.exercise-top small {
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  font-size: 10px;
+  color: #d4c7b5;
+}
+.guided .diagram {
+  padding: 1px;
+  position: relative;
+  background: radial-gradient(ellipse, #383c40, #121416);
+  width: 100%;
+  aspect-ratio: 1.09;
+}
+svg.anatomy {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 400px;
+  margin: auto;
+  flex: 1;
+  min-width: 0;
+}
+.diagram svg:last-child:not(.anatomy) {
+  position: absolute;
+  bottom: 3px;
+  right: 3px;
+  width: 16px;
+}
+.muscles,
+.trip,
+.turn,
+.work {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.muscles {
+  font-size: 12px;
+  border-bottom: 1px solid var(--border);
+  padding: 9px 0;
+  gap: 18px;
+}
+.muscles span:before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 7px;
+  background: #ef4a43;
+}
+.muscles span + span:before {
+  background: #f99a45;
+}
+.guided form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 10px;
+}
+.guided .full,
+.guided .primary {
+  grid-column: 1/-1;
+}
+.guided .field {
+  min-width: 0;
+}
+.guided .step,
+.guided .work {
+  gap: 4px;
+}
+.guided .step input {
+  margin: 3px 0;
+  padding: 5px;
+  min-height: 44px;
+}
+.guided .step button {
+  padding: 3px;
+  width: 44px;
+}
+.guided .primary {
+  min-height: 50px;
+  font-size: 16px;
+  order: 1;
+}
+.guided .effort {
+  order: 2;
+}
+.guided form label {
+  margin: 0;
+  font-size: 12px;
+}
+.guided form select {
+  font-size: 16px;
+  padding: 5px 8px;
+  margin: 3px 0;
+  min-height: 44px;
+}
+.guided .trip button,
+.turn button {
+  flex: auto;
+  font-size: 13px;
+}
+.trip [aria-pressed="true"] {
+  background: #423828;
+  border-color: var(--gold);
+}
+.guided .turn {
+  flex-wrap: wrap;
+}
+.guided button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.guided .next {
+  background: transparent;
+  border: none;
+  font-size: 13px;
+  margin: 0;
+}
+.guided .record {
+  border-bottom: 1px solid var(--border);
+}
+.guided .record span {
+  font-size: 12px;
+  flex-basis: 48%;
+}
+.guided .record small {
+  order: 2;
+  font-size: 12px;
+}
+.guided .record small:empty {
+  display: none;
+}
+.guided .work {
+  flex-wrap: wrap;
+  font-size: 13px;
+  justify-content: space-between;
+}
+.work button,
+.record button {
+  font-size: 13px;
+}
+.guided .live {
+  padding: 6px;
+  background: #332e24;
+  text-align: center;
+  border-radius: 6px;
+}
+.guided .tools {
+  padding: 8px 12px;
+}
+.guided .tools details {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.guided dialog {
+  background: #202327;
+  color: #f4eee3;
+  border: 1px solid #635138;
+  border-radius: 15px;
+  width: min(94vw, 520px);
+  max-height: calc(90dvh - var(--nav-space, 0px));
+  overflow: auto;
+  margin: auto;
+  padding: 20px;
+}
+.guided dialog::backdrop {
+  background: #090a0cdd;
+}
+.guided dialog .close {
+  position: sticky;
+  top: 0;
+  float: right;
+  z-index: 2;
+}
+.guided dialog img {
+  max-width: 100%;
+}
+.guided .previous summary {
+  font-size: 13px;
+  color: #c8c2b6;
+}
+.guided .previous {
+  margin: 0;
+  border: none;
+  padding: 0;
+}
+@media (max-width: 820px) {
+  body:has(.guided) header > div {
+    height: 0;
+  }
+  body:has(.guided) header > div > b,
+  body:has(.guided) header > div > small {
+    display: none;
+  }
+  main:has(.guided) {
+    padding: 8px 10px calc(var(--nav-space) + 30px);
+  }
+  .guided .training-head {
+    padding: 9px;
+  }
+  .guided .page {
+    padding: 11px;
+  }
+  .guided .work button,
+  .restbar button {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .guided input:focus,
+  .guided select:focus {
+    scroll-margin-block: 20px;
+  }
+}
+@media (max-width: 360px) {
+  .guided .training-head button {
+    font-size: 12px;
+    padding: 4px;
+  }
+  .training-head button svg {
+    display: none;
+  }
+  .guided .exercise-top {
+    gap: 9px;
+  }
+  .guided .step:has(button) {
+    gap: 3px;
+  }
+  .guided .quick .field:has(button) {
+    grid-column: 1/-1;
+  }
+  .guided .turn svg {
+    display: none;
+  }
+  .guided .turn button {
+    padding: 5px;
+  }
+  .guided .restbar {
+    font-size: 11px;
+  }
+}
+@media (max-height: 570px) {
+  .guided .training-head {
+    position: static;
+  }
+}
+@media (max-width: 820px) {
+  body.typing:has(.guided) nav {
+    visibility: hidden;
+  }
+  body.typing .training-head {
+    position: static;
+  }
+}

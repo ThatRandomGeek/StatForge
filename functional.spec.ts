@@ -1,3 +1,4 @@
+import { button, jump } from "./ui";
 import { test, expect, type Page, type Locator } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { external, progression, distance } from "./metrics";
@@ -84,10 +85,14 @@ test("survey, conditional availability, optional rest and selectable legacy camp
   const d: Data = JSON.parse(await download(p));
   expect(d.sessions).toHaveLength(0);
   expect(d.gyms[0].name).toBe("Bartolo Forte");
-  expect(d.equipment.find((g) => g.id === "ball")?.gyms).toContain("bartolo");
+  expect(d.equipment.find((g) => g.id === "ball")?.unverified).toBe(true);
+  for (const id of ["second", "belt", "step", "shrug"])
+    expect(d.equipment.find((g) => g.id === id)?.available).toBe(true);
+  expect(d.equipment.find((g) => g.id === "neck")?.excluded).toBe(true);
+  expect(d.routineExercises.some((i) => i.exercise === "stepup")).toBe(true);
   for (const key of ["strap", "kb", "battle", "box"])
     expect(d.equipment.find((g) => g.id === key)?.gyms).toEqual([]);
-  for (const key of ["pull", "drag", "stepup", "slam"]) {
+  for (const key of ["pull", "drag", "ballcarry", "ballsquat", "slam"]) {
     expect(d.exercises.some((e) => e.id === key)).toBeTruthy();
     expect(d.routineExercises.some((i) => i.exercise === key)).toBeFalsy();
   }
@@ -117,13 +122,18 @@ test("circuit, carries, sled, recovery, completion and exports", async ({
   await field(sled, "trips").fill("3");
   await field(sled, "duration sec").fill("65");
   await click(sled, "Log effort");
-  await expect(sled.getByText(/90 ft total/)).toBeVisible();
+  await click(p, "Skip rest");
+  await click(p, "Previous Exercise");
+  await expect(sled.locator(".aggregate")).toContainText("90 ft total");
+  await jump(p, "Farmer’s carry");
   const carry = card(p, "Farmer’s carry");
   await field(carry, "lb per implement").fill("20");
   await field(carry, "ft per trip").fill("40");
   await field(carry, "trips").fill("2");
   await click(carry, "Log effort");
-  await expect(carry.getByText(/80 ft total/)).toBeVisible();
+  await click(p, "Skip rest");
+  await click(p, "Previous Exercise");
+  await expect(carry.locator(".aggregate")).toContainText("80 ft total");
   expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
     320,
   );
@@ -131,42 +141,43 @@ test("circuit, carries, sled, recovery, completion and exports", async ({
   await context.setOffline(true);
   await p.reload();
   await click(p, "Resume");
-  await expect(sled.getByText(/90 ft total/)).toBeVisible();
+  await jump(p, "Low step-ups");
   for (const name of [
-    "Medicine ball squat",
+    "Low step-ups",
     "Pallof press",
     "Suitcase carry",
     "Recovery interval",
   ])
     await click(card(p, name), "Skip");
-  await click(p, "Complete round");
-  await expect(p.getByText(/1 of 2 rounds/)).toBeVisible();
+
+  await expect(p.getByText(/0 of 2 rounds/)).toBeVisible();
   await p.reload();
   await field(sled, "ft per trip").fill("25");
   await field(sled, "Estimated lane length").uncheck();
   await field(sled, "added plates lb").fill("20");
   await field(sled, "duration sec").fill("25");
+  await field(sled, "trips").fill("1");
   await click(sled, "Log effort");
   for (const name of [
     "Farmer’s carry",
-    "Medicine ball squat",
+    "Low step-ups",
     "Pallof press",
     "Suitcase carry",
     "Recovery interval",
   ])
     await click(card(p, name), "Skip");
-  await click(p, "Complete round");
-  await expect(p.getByText("Add optional round")).toBeVisible();
+
+  await expect(p.getByText("Add optional round")).toHaveCount(0);
   p.once("dialog", (dialog) => dialog.accept());
   await click(p, "Finish");
-  await expect(p.getByText(/2 of 2 rounds/)).toBeVisible();
+  await expect(p.getByText(/0 of 2 rounds/)).toBeVisible();
   await expect(p.getByText("115 ft est.")).toBeVisible();
   const csv = await download(p, "CSV");
   expect(csv).toContain("Total ft");
   expect(csv).toContain("ft per trip=25");
   expect(csv).toContain("implements=2");
   const data: Data = JSON.parse(await download(p));
-  expect(data.sessions[0].circuit?.completed).toBe(2);
+  expect(data.sessions[0].circuit?.completed).toBe(0);
   expect(data.sets).toHaveLength(3);
   expect(data.metadata["sets/" + data.sets[0].id].createdAt).toBeTruthy();
   await restore(p, { ...data, sets: [...data.sets, data.sets[0]] });
@@ -239,14 +250,16 @@ test("work intervals and a unilateral carry preserve units and IDs", async ({
   await p.goto("/");
   await click(p, "Monday");
   await click(p, "Start workout");
+  await jump(p, "Suitcase carry");
   const suit = card(p, "Suitcase carry");
   await field(suit, "Side").selectOption("Left");
   await field(suit, "lb per implement").fill("15");
   await field(suit, "ft per trip").fill("20");
   await field(suit, "trips").fill("2");
   await click(suit, "Log effort");
+  await button(p, "+ Add exercise").click();
   await p
-    .getByLabel("+ Add exercise")
+    .getByLabel("Add exercise")
     .selectOption({ label: "Walking intervals" });
   const walk = card(p, "Walking intervals");
   for (const [k, v] of [
@@ -274,7 +287,7 @@ test("equipment photo can be compressed, replaced and removed offline", async ({
   await click(p, "Settings");
   const ball = p
     .locator("details")
-    .filter({ has: p.getByText("Medicine balls · Available") });
+    .filter({ has: p.getByText("Medicine balls · Unverified") });
   await ball.locator("summary").click();
   await ball.getByLabel(/Local reference/).setInputFiles("public/icon-512.png");
   await expect(ball.locator("img")).toHaveAttribute("src", /^data:image\/jpeg/);
@@ -294,19 +307,24 @@ test("single dumbbell, paired press and stack selections are separate in history
   await p.goto("/");
   await click(p, "Sunday");
   await click(p, "Start workout");
+  await click(p, "Skip");
   const press = card(p, "Dumbbell bench press");
   await field(press, "reps").fill("10");
   await field(press, "lb per dumbbell").fill("30");
   await click(press, "Log set");
   await expect(press.getByText(/60 lb combined/)).toBeVisible();
+  await button(p, "+ Add exercise").click();
   await p
-    .getByLabel("+ Add exercise")
+    .getByLabel("Add exercise")
     .selectOption({ label: "Overhead triceps extension" });
   const extension = card(p, "Overhead triceps extension");
   await field(extension, "reps").fill("10");
   await field(extension, "lb").fill("20");
   await click(extension, "Log set");
+  await click(p, "Skip rest");
+  await jump(p, "Overhead triceps");
   await expect(extension.getByText(/20 lb combined/)).toBeVisible();
+  await jump(p, "Cable chest fly");
   const fly = card(p, "Cable chest fly");
   await field(fly, "reps").fill("15");
   await field(fly, "stack selection").fill("7");
