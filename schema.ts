@@ -1,3 +1,5 @@
+import { prepare } from "./completion";
+import { upgradeGym } from "./catalog";
 import { install, tracking } from "./catalog";
 import { z } from "zod";
 const key = z.string().min(1),
@@ -17,6 +19,10 @@ const image = text
   .regex(/^data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/=]+$/)
   .optional();
 const item = z.object({
+  perSide: z.boolean().optional(),
+  replaced: key.optional(),
+  substituteOf: key.optional(),
+  work: z.object({ since: time, elapsed: num }).optional(),
   mode: num.int().max(8).optional(),
   id: key,
   exercise: key,
@@ -68,7 +74,7 @@ const exercise = z.object({
   pair: z.boolean().optional(),
 });
 const schema = z.object({
-  version: z.enum(["0.1.0", "0.1.1", "0.1.2"]).default("0.1.1"),
+  version: z.enum(["0.1.0", "0.1.1", "0.1.2", "0.1.3"]).default("0.1.1"),
   increment: z.number().positive().default(5),
   auto: z.boolean().default(true),
   buzz: z.boolean().default(false),
@@ -93,6 +99,8 @@ const schema = z.object({
       id: key,
       name: text,
       available: z.boolean(),
+      excluded: z.boolean().optional(),
+      category: text.optional(),
       gyms: z.array(key).optional(),
       image,
       disabled: z.boolean().optional(),
@@ -119,6 +127,12 @@ const schema = z.object({
       circuit: circuit.optional(),
       gym: key.optional(),
       routine: key.optional(),
+      cursor: key.optional(),
+      restPaused: num.optional(),
+      notice: key.optional(),
+      recoveryFrom: key.optional(),
+      lastLog: time.optional(),
+      guided: z.boolean().optional(),
       start: time,
       end: time,
       elapsed: z.number(),
@@ -167,9 +181,13 @@ export function weight(v: Log["values"]) {
 }
 export function migrate(raw: unknown): Data {
   const d = schema.parse(raw);
-  if (d.version !== "0.1.2" && d.routines.length !== 7)
+  if (["0.1.0", "0.1.1"].includes(d.version) && d.routines.length !== 7)
     throw Error("Unexpected campaign count");
-  install(d);
+  if (d.version !== "0.1.3") {
+    install(d);
+    upgradeGym(d);
+    d.version = "0.1.3";
+  }
   if (d.routines.length !== 14) throw Error("Incomplete campaigns");
   for (const s of d.sessions)
     for (const i of s.items) {
@@ -182,6 +200,11 @@ export function migrate(raw: unknown): Data {
             : "";
           delete draft[k];
         }
+    }
+  for (const s of d.sessions)
+    if (!s.end && !s.guided) {
+      s.guided = true;
+      prepare(d, s);
     }
   return d;
 }
@@ -212,6 +235,13 @@ export function validate(raw: unknown) {
   check(new Set(intervals).size === intervals.length);
   for (const s of d.sessions) {
     check(!s.gym || gyms.has(s.gym));
+    check(
+      !s.cursor ||
+        s.cursor === "review" ||
+        s.items.some((i) => i.id === s.cursor),
+    );
+    for (const i of s.items)
+      if (i.replaced) check(s.items.some((x) => x.id === i.replaced));
     if (s.circuit)
       check(s.circuit.completed <= (s.circuit.roundIds?.length ?? 0));
   }

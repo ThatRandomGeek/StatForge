@@ -517,6 +517,8 @@ add(
   "Conditioning",
 );
 const extra: Record<string, string[]> = {
+  jammer: ["plates"],
+  "jammer-one": ["plates"],
   slam: ["slam"],
   push: ["plates"],
   pull: ["strap"],
@@ -548,7 +550,8 @@ export function available(d: Data, e: Exercise) {
           g.id === (d.gearAliases[id] ?? id) &&
           g.gyms?.includes(d.gym) &&
           !g.disabled &&
-          !g.unverified,
+          !g.unverified &&
+          !g.excluded,
       ),
   );
 }
@@ -570,6 +573,9 @@ export const tracking = (e: Exercise) =>
   e.method ??
   (e.type >= 3 ? 6 : e.type === 1 ? 5 : resistance(e) === 5 ? 4 : 0);
 export function safety(e: Exercise) {
+  if (e.gear === "shrug")
+    return "Check the placard, stops and plate retainers. Test the lever path unloaded. Stand clear of the arms and lower under control. No explosive drive.";
+
   if (e.id === "slam")
     return "Do not attempt without permission, a suitable non-rebounding ball and a clear area.";
   if (e.id === "rotate" || e.id === "ballchop")
@@ -588,7 +594,7 @@ export function safety(e: Exercise) {
   if (resistance(e) === 4)
     return "Check the pin, cable and attachment before loading. Return the stack slowly.";
   if (e.id === "stepup")
-    return "Use a stable low non-slip platform with support nearby.";
+    return "Check the low aerobic step is locked, level and non-slip. Bodyweight only, no jumping. Skip if unstable.";
   if (e.type >= 3)
     return "Locate the stop control before starting. Slow down before stepping off.";
   return "Use a stable setup and stop with 3–4 good reps left. Stop if you feel pain.";
@@ -689,4 +695,101 @@ export function install(d: Data) {
     }
   });
   d.version = "0.1.2";
+}
+
+export function upgradeGym(d: Data) {
+  const gear = (id: string) =>
+    d.equipment.find((g) => g.id === (d.gearAliases[id] ?? id));
+  for (const id of [
+    "second",
+    "belt",
+    "shrug",
+    "step",
+    "ball",
+    "hip",
+    "multi",
+    "neck",
+  ]) {
+    const g = gear(id);
+    if (!g) continue;
+    g.unverified = ["ball", "hip", "multi"].includes(id);
+    g.available = !g.unverified && id !== "neck";
+    if (id === "neck") g.excluded = true;
+    if (id === "shrug") {
+      g.name = "Hammer Strength Ground Base Jammer";
+      g.category = "Plate-loaded standing press";
+    }
+    if (id === "second") g.name = "Lat pulldown · station 2";
+    if (id === "step") g.name = "Aerobic steps";
+  }
+  const second = gear("second"),
+    lat = d.exercises.find((e) => e.id === "pulldown");
+  if (second && lat && !d.exercises.some((e) => e.id === "pulldown2"))
+    d.exercises.push({
+      ...lat,
+      id: "pulldown2",
+      name: "Lat pulldown · station 2",
+      gear: second.id,
+      image: undefined,
+    });
+  const jammer = gear("shrug");
+  if (jammer)
+    for (const single of [false, true]) {
+      const id = single ? "jammer-one" : "jammer";
+      if (!d.exercises.some((e) => e.id === id))
+        d.exercises.push({
+          id,
+          name: single
+            ? "Standing unilateral jammer press"
+            : "Standing bilateral jammer press",
+          gear: jammer.id,
+          type: single ? 2 : 0,
+          method: 0,
+          mode: 3,
+          category: "Strength",
+          primary: "Chest",
+          secondary: "Triceps",
+          difficulty: "Intermediate",
+          cue:
+            "Face the machine in a stable staggered stance with handles at shoulder level. Brace and press " +
+            (single
+              ? "one arm forward and inward without rotating. Repeat on the other side."
+              : "both handles forward along their converging arcs.") +
+            " Return slowly. Log only the plates on the working arm" +
+            (single ? " (equal loads per side)." : "s combined."),
+          mistake:
+            "Explosive hip drive, flared ribs or letting the levers drop.",
+          alternative: "Dumbbell bench press",
+        });
+    }
+  // Only replace untouched factory entries. Keep edited targets, custom order and archived history.
+  for (const i of d.routineExercises) {
+    if (
+      i.load !== undefined ||
+      i.distance !== undefined ||
+      i.mode !== undefined ||
+      i.optional
+    )
+      continue;
+    if (
+      i.routine === "forge-5" &&
+      i.id === "forge-5-ballcarry" &&
+      i.exercise === "ballcarry" &&
+      i.count === 2 &&
+      i.target === "light" &&
+      i.duration === "20" &&
+      !i.circuit
+    )
+      i.exercise = "farmer";
+    if (
+      i.routine === "forge-6" &&
+      i.id === "forge-6-ballsquat" &&
+      i.exercise === "ballsquat" &&
+      i.count === 1 &&
+      i.target === "10" &&
+      !i.duration &&
+      i.circuit
+    )
+      i.exercise = "stepup";
+  }
 }

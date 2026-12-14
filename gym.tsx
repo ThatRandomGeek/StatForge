@@ -151,13 +151,15 @@ export function Gym({ d, save }: Props) {
           title={
             <>
               {g.name} ·{" "}
-              {g.disabled
-                ? "Disabled"
-                : g.unverified
-                  ? "Unverified"
-                  : g.gyms?.includes(d.gym)
-                    ? "Available"
-                    : "Unavailable"}
+              {g.excluded
+                ? "Excluded by owner"
+                : g.disabled
+                  ? "Disabled"
+                  : g.unverified
+                    ? "Unverified"
+                    : g.gyms?.includes(d.gym)
+                      ? "Available"
+                      : "Unavailable"}
             </>
           }
         >
@@ -206,6 +208,7 @@ export function Gym({ d, save }: Props) {
             />
             Disabled in all gyms
           </label>
+          {g.category && <p>{g.category}</p>}
           <Photo target={g} save={save} />
         </Disclosure>
       ))}
