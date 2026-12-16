@@ -1,3 +1,4 @@
+import { configure, lateralHold } from "./bodyweight";
 import { Guided } from "./guided";
 import { prepare, pauseWork, progress } from "./completion";
 import { available, modes, tracking } from "./catalog";
@@ -73,11 +74,13 @@ const details = (l: Log) =>
       ([k, v]) =>
         v +
         " " +
-        (k === "lb" && l.mode === 4
-          ? "stack selection"
-          : k === "lb per dumbbell" && l.mode === 1
-            ? "lb (one dumbbell)"
-            : k),
+        (k === "duration sec"
+          ? "sec"
+          : k === "lb" && l.mode === 4
+            ? "stack selection"
+            : k === "lb per dumbbell" && l.mode === 1
+              ? "lb (one dumbbell)"
+              : k),
     )
     .join(" · ");
 const root = createRoot(document.getElementById("root")!);
@@ -277,7 +280,7 @@ function App({ d }: { d: Data }) {
   function item(i: Entry, n: number, mode: "edit" | "view") {
     const e = exercise(i.exercise),
       Icon = e.type >= 3 ? Footprints : e.type === 1 ? Timer : Dumbbell;
-    const fields = fieldsFor(e);
+    const fields = fieldsFor(e, i);
     const timed = fields[0] === "min";
     const editable = mode === "edit",
       functional = [1, 2, 3, 8].includes(tracking(e));
@@ -333,15 +336,19 @@ function App({ d }: { d: Data }) {
               ? "Skipped"
               : (i.count > 1 || !timed ? i.count + " × " : "") +
                 i.target +
-                (e.id === "side"
-                  ? " min each side"
-                  : timed
-                    ? " min"
-                    : e.type === 2
-                      ? e.category === "Carry" && !i.perSide
-                        ? " combined"
-                        : " / side"
-                      : "")}
+                (i.seconds
+                  ? lateralHold(e.id)
+                    ? " sec each side"
+                    : " sec"
+                  : e.id === "side"
+                    ? " min each side"
+                    : timed
+                      ? " min"
+                      : e.type === 2
+                        ? e.category === "Carry" && !i.perSide
+                          ? " combined"
+                          : " / side"
+                        : "")}
           </span>
         </div>
         {!editable && (i.distance || i.load || i.duration) && (
@@ -401,7 +408,13 @@ function App({ d }: { d: Data }) {
                 />
               </label>
               <label>
-                {timed ? "Minutes" : functional ? "Target" : "Reps"}
+                {i.seconds
+                  ? "Seconds"
+                  : timed
+                    ? "Minutes"
+                    : functional
+                      ? "Target"
+                      : "Reps"}
                 <input
                   value={i.target}
                   onChange={(ev) => {
@@ -421,6 +434,8 @@ function App({ d }: { d: Data }) {
           <div className="actions">
             {picker((v) => {
               i.exercise = v;
+              delete i.seconds;
+              delete i.perSide;
               delete i.duration;
               delete i.load;
               delete i.distance;
@@ -436,6 +451,7 @@ function App({ d }: { d: Data }) {
                   : tracking(exercise(v)) === 0
                     ? "10–15"
                     : "easy";
+              configure(i);
               delete i.draft;
               i.skip = false;
             }, "Replace")}
@@ -531,8 +547,10 @@ function App({ d }: { d: Data }) {
         )}
       {offset === 7 && !routine.rest && (
         <p>
-          Moderate effort · Leave 3–4 reps in reserve. Take extra recovery as
-          needed.
+          {selected === 3
+            ? "Easy recovery · Use shorter holds, incline push-ups or rest."
+            : "Moderate effort ·"}{" "}
+          Leave 3–4 reps in reserve. Take extra recovery as needed.
         </p>
       )}
       {template.length !== plan.length && !routine.rest && (
@@ -545,7 +563,10 @@ function App({ d }: { d: Data }) {
         <>
           {picker(
             (v) =>
-              d.routineExercises.push({ ...entry(v), routine: routine.id }),
+              d.routineExercises.push({
+                ...configure(entry(v)),
+                routine: routine.id,
+              }),
             "+ Add exercise",
           )}
           <button className="gold" onClick={start}>
@@ -616,7 +637,7 @@ function App({ d }: { d: Data }) {
               );
             })}
           </nav>
-          <small>v0.1.3</small>
+          <small>v0.1.4</small>
         </div>
       </header>
       <main>
@@ -706,7 +727,7 @@ function App({ d }: { d: Data }) {
                       save={save}
                       s={s}
                       i={i}
-                      fields={fieldsFor(exercise(i.exercise))}
+                      fields={fieldsFor(exercise(i.exercise), i)}
                       current={logs.filter((l) => l.item === i.id)}
                       details={details}
                     />
@@ -758,8 +779,20 @@ function App({ d }: { d: Data }) {
                       {best && (
                         <>
                           <Trophy />{" "}
-                          {round(best.selection ?? best.weight * pounds)}{" "}
-                          {bestMode === 4 ? "selection" : "lb"}
+                          {best.performance
+                            ? best.performance.amount +
+                              " " +
+                              best.performance.unit +
+                              " " +
+                              (best.performance.side ?? "")
+                            : round(
+                                best.selection ?? best.weight * pounds,
+                              )}{" "}
+                          {best.performance
+                            ? ""
+                            : bestMode === 4
+                              ? "selection"
+                              : "lb"}
                           {logs.find((l) => l.id === best.log)?.mode === 0
                             ? " each"
                             : ""}
@@ -779,8 +812,19 @@ function App({ d }: { d: Data }) {
                           {l.mode === undefined
                             ? "Legacy · unspecified"
                             : modes[l.mode]}{" "}
-                          · {round(r.selection ?? r.weight * pounds)}{" "}
-                          {l.mode === 4 ? "selection" : "lb"}
+                          ·{" "}
+                          {r.performance
+                            ? r.performance.amount +
+                              " " +
+                              r.performance.unit +
+                              " " +
+                              (r.performance.side ?? "")
+                            : round(r.selection ?? r.weight * pounds)}{" "}
+                          {r.performance
+                            ? ""
+                            : l.mode === 4
+                              ? "selection"
+                              : "lb"}
                         </p>
                       );
                     })}

@@ -8,6 +8,7 @@ import {
   ZoomIn,
 } from "lucide-react";
 import { entry, type Entry, type Log, type Session } from "./data";
+import { configure, lateralHold, body } from "./bodyweight";
 import { fieldsFor } from "./schema";
 import { available, safety, tracking } from "./catalog";
 import {
@@ -237,13 +238,17 @@ export function Guided({
                   </span>
                   <p>
                     {current.target}
-                    {e.id === "side"
-                      ? " min each side"
-                      : e.type === 2 && e.category !== "Carry"
-                        ? " / side"
-                        : fieldsFor(e)[0] === "min"
-                          ? " min"
-                          : ""}
+                    {current.seconds
+                      ? lateralHold(e.id)
+                        ? " sec each side"
+                        : " sec"
+                      : e.id === "side"
+                        ? " min each side"
+                        : e.type === 2 && e.category !== "Carry"
+                          ? " / side"
+                          : fieldsFor(e)[0] === "min"
+                            ? " min"
+                            : ""}
                     {current.distance
                       ? " · " +
                         current.distance +
@@ -252,11 +257,17 @@ export function Guided({
                       : ""}
                     {current.duration ? " · " + current.duration + "s" : ""}
                   </p>
-                  {e.category === "Carry" && e.type === 2 && (
+                  {((e.category === "Carry" && e.type === 2) ||
+                    (current.seconds && lateralHold(e.id))) && (
                     <p>
-                      {current.perSide
-                        ? current.count + " each side"
-                        : "Both sides combined"}{" "}
+                      {current.sideTargets
+                        ? "Target L " +
+                          current.sideTargets.left +
+                          " / R " +
+                          current.sideTargets.right
+                        : current.perSide
+                          ? current.count + " each side"
+                          : "Both sides combined"}{" "}
                       · L {p.left} / R {p.right}
                     </p>
                   )}
@@ -293,6 +304,12 @@ export function Guided({
                   />
                 )}
               </dialog>
+              {s.routine === "forge-3" && body[e.id] && (
+                <p>
+                  Easy recovery · Choose the low end, shorten holds or skip.
+                  Keep 3–4 reps in reserve.
+                </p>
+              )}
               {e.gear === "shrug" || e.id === "stepup" ? (
                 <p>{safety(e)}</p>
               ) : null}
@@ -335,7 +352,7 @@ export function Guided({
                   save={save}
                   s={s}
                   i={current}
-                  fields={fieldsFor(e)}
+                  fields={fieldsFor(e, current)}
                   current={logs}
                   details={details}
                   blocked={recovering}
@@ -433,7 +450,27 @@ export function Guided({
                         ? "10–15"
                         : "easy",
                   );
+                  configure(i);
                   if (sub) {
+                    if (
+                      i.seconds &&
+                      lateralHold(i.exercise) &&
+                      sub.seconds &&
+                      lateralHold(sub.exercise)
+                    ) {
+                      const prior = status(sub);
+                      i.sideTargets = {
+                        left: Math.max(
+                          0,
+                          (sub.sideTargets?.left ?? sub.count) - prior.left,
+                        ),
+                        right: Math.max(
+                          0,
+                          (sub.sideTargets?.right ?? sub.count) - prior.right,
+                        ),
+                      };
+                      i.count = sub.count;
+                    }
                     sub.replaced = i.id;
                     i.substituteOf = sub.id;
                     i.circuit = sub.circuit;

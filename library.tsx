@@ -347,7 +347,14 @@ export function Library({ d, save }: Props) {
           const g = guide(e);
           return (
             !!e.archived === archive &&
-            (e.name + (e.id === "18" ? " walking" : ""))
+            (
+              e.name +
+              (e.id === "18"
+                ? " walking"
+                : e.id === "15"
+                  ? " standard push-up"
+                  : "")
+            )
               .toLowerCase()
               .includes(q.toLowerCase()) &&
             (!muscle || [g.primary, g.secondary].includes(muscle)) &&

@@ -1,3 +1,4 @@
+import { bodyBest } from "./bodyweight";
 import { advance, progress, recount } from "./completion";
 import { Work } from "./work";
 import {
@@ -138,11 +139,12 @@ export function Logger({
   const e = d.exercises.find((x) => x.id === i.exercise)!;
   const method = tracking(e),
     functional = [1, 2, 3, 8].includes(method),
-    timed = fields[0] === "min";
+    timed = fields[0] === "min" || !!i.seconds;
   const carry = e.category === "Carry",
     sled = e.category === "Sled";
   const [editingMode, setMode] = useState<number>();
-  const mode = editingMode ?? edit?.mode ?? i.mode ?? resistance(e);
+  const mode =
+    editingMode ?? edit?.mode ?? i.mode ?? (i.seconds ? 5 : resistance(e));
   const [corrected, mark] = useState<boolean>();
   const defaults: Log["values"] = {};
   if ((sled || carry) && functional) {
@@ -181,7 +183,9 @@ export function Logger({
   const prev = { ...comparable?.values };
   for (const k of fields)
     if (k.includes("reps")) defaults[k] = i.target.match(/\d+/)?.[0] ?? "";
-  if (timed && !isNaN(+i.target)) defaults.min = i.target;
+  if (i.seconds)
+    defaults["duration sec"] = i.target.match(/[0-9.]+/)?.[0] ?? "";
+  else if (timed && !isNaN(+i.target)) defaults.min = i.target;
   if ((sled || carry) && fields.includes("ft per trip")) {
     if (!comparable && carry && s.gym === "bartolo")
       defaults["ft per trip"] = "60";
@@ -304,6 +308,7 @@ export function Logger({
                 draft[k] ?? "",
               ]),
             );
+            if (mode === 5 && !edit) delete values.lb;
             if (mode === 4 && loadKey in values) {
               values["stack selection"] = values[loadKey];
               delete values[loadKey];
@@ -435,7 +440,7 @@ export function Logger({
             </label>
           )}
           {fields.map((k, j) => {
-            if (e.id === "stepup" && k === "lb" && mode === 5) return null;
+            if (k === "lb" && mode === 5 && !edit) return null;
             if (k === "side")
               return (
                 <label key={k}>
@@ -567,8 +572,12 @@ export function Logger({
                 save={save}
                 onTime={(n) =>
                   change(
-                    timed ? "min" : method === 8 ? "work sec" : "duration sec",
-                    String(timed ? +(n / 60).toFixed(3) : n),
+                    timed && !i.seconds
+                      ? "min"
+                      : method === 8
+                        ? "work sec"
+                        : "duration sec",
+                    String(timed && !i.seconds ? +(n / 60).toFixed(3) : n),
                   )
                 }
               />
@@ -658,6 +667,29 @@ export function rebuildRecords(d: Data) {
   d.records = d.records.filter((r) => legacy.has(r.log));
   for (const l of d.sets) {
     if (!finished.has(l.session)) continue;
+    const perf = bodyBest(l);
+    if (perf) {
+      const scope = JSON.stringify([
+        l.exercise,
+        l.gym,
+        l.gear,
+        l.mode,
+        perf.unit,
+        perf.side,
+      ]);
+      if (perf.amount > (best.get(scope) ?? 0)) {
+        best.set(scope, perf.amount);
+        d.records.push({
+          id: previous.get(l.id) ?? id(),
+          exercise: l.exercise,
+          log: l.id,
+          weight: 0,
+          scope,
+          performance: perf,
+        });
+      }
+      continue;
+    }
     if (l.mode === undefined || [5, 7, 8].includes(l.mode)) continue;
     const scope = JSON.stringify([
       l.exercise,

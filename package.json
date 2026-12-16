@@ -1,12 +1,12 @@
 {
   "name": "statforge",
   "private": true,
-  "version": "0.1.3",
+  "version": "0.1.4",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "lint": "eslint *.tsx data.ts schema.ts navigation.ts catalog.ts metadata.ts metrics.ts completion.ts",
+    "lint": "eslint *.tsx data.ts schema.ts navigation.ts catalog.ts metadata.ts metrics.ts completion.ts bodyweight.ts",
     "test": "npm run build && playwright test"
   },
   "dependencies": {

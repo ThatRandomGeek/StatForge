@@ -616,10 +616,10 @@ pose(
   "Lie on one side with knees bent and supporting elbow under your shoulder.",
   "floor",
   [
-    [66, 108],
-    [109, 128],
     [60, 181],
     [101, 183],
+    [94, 88],
+    [116, 124],
   ],
   [
     [163, 169],
@@ -723,6 +723,154 @@ pose(
   ],
   [120, 122],
   [98, 65],
+);
+
+const hands: Pair = [
+  [145, 144],
+  [147, 180],
+  [136, 149],
+  [138, 182],
+];
+pose(
+  "15",
+  "Place palms just wider than shoulders. Extend both legs and brace on your toes.",
+  "floor",
+  hands,
+  [
+    [78, 151],
+    [31, 165],
+    [82, 159],
+    [38, 172],
+  ],
+  [120, 143],
+  [174, 129],
+  true,
+);
+pose(
+  "knee-push",
+  "Kneel on padding and walk your hands forward until shoulders, hips and knees align.",
+  "floor",
+  hands,
+  [
+    [86, 170],
+    [42, 143],
+    [91, 180],
+    [51, 155],
+  ],
+  [122, 143],
+  [175, 126],
+  true,
+);
+pose(
+  "incline-push",
+  "Place hands on a fixed, chest-high or lower support. Step back until your body is straight.",
+  "support",
+  [
+    [176, 96],
+    [198, 123],
+    [160, 102],
+    [186, 128],
+  ],
+  [
+    [78, 138],
+    [40, 164],
+    [82, 146],
+    [49, 173],
+  ],
+  [116, 118],
+  [162, 80],
+  true,
+);
+const forearms: Pair = [
+  [167, 174],
+  [206, 176],
+  [159, 182],
+  [197, 183],
+];
+pose(
+  "12",
+  "Lie face down and plant your forearms with elbows under shoulders. Extend the legs.",
+  "floor",
+  forearms,
+  [
+    [66, 153],
+    [21, 168],
+    [69, 160],
+    [25, 174],
+  ],
+  [108, 146],
+  [163, 132],
+  true,
+);
+pose(
+  "knee-plank",
+  "Set elbows under shoulders and rest both knees on a mat.",
+  "floor",
+  forearms,
+  [
+    [66, 170],
+    [24, 145],
+    [71, 180],
+    [29, 157],
+  ],
+  [108, 155],
+  [163, 133],
+  true,
+);
+pose(
+  "side-full",
+  "Lie on one side, elbow beneath the shoulder. Stack or stagger the feet.",
+  "floor",
+  [
+    [61, 181],
+    [101, 183],
+    [94, 88],
+    [116, 124],
+  ],
+  [
+    [162, 154],
+    [207, 170],
+    [161, 166],
+    [206, 179],
+  ],
+  [118, 145],
+  [62, 126],
+);
+const bent: Pair = [
+  [158, 120],
+  [182, 172],
+  [161, 130],
+  [191, 179],
+];
+pose(
+  "situp",
+  "Lie on your back with knees bent and arms reaching forward.",
+  "floor",
+  [
+    [124, 119],
+    [158, 117],
+    [112, 122],
+    [149, 120],
+  ],
+  bent,
+  [122, 173],
+  [90, 124],
+  true,
+);
+pose(
+  "crunch",
+  "Lie on your back with feet flat, chin relaxed and arms reaching toward your knees.",
+  "floor",
+  [
+    [101, 130],
+    [135, 126],
+    [91, 138],
+    [128, 129],
+  ],
+  bent,
+  [125, 173],
+  [71, 153],
+  true,
 );
 
 export const illustrated = Object.keys(positions);
@@ -963,6 +1111,14 @@ function equipment(p: Pose) {
         <>
           {path("M49 204H135V172H202V141H228M216 204V52L136 92V159", 9)}
           {path("M179 46L215 55", 12, metal)}
+        </>
+      );
+    case "support":
+      return (
+        <>
+          {path("M9 190H232", 6)}
+          {path("M182 188V137H223V188", 8)}
+          {pad("M171 134H232")}
         </>
       );
     case "floor":

@@ -1,3 +1,4 @@
+import { installBody, plank, lateralHold, bodyBest } from "./bodyweight";
 import { prepare } from "./completion";
 import { upgradeGym } from "./catalog";
 import { install, tracking } from "./catalog";
@@ -19,6 +20,8 @@ const image = text
   .regex(/^data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/=]+$/)
   .optional();
 const item = z.object({
+  seconds: z.boolean().optional(),
+  sideTargets: z.object({ left: num.int(), right: num.int() }).optional(),
   perSide: z.boolean().optional(),
   replaced: key.optional(),
   substituteOf: key.optional(),
@@ -74,7 +77,9 @@ const exercise = z.object({
   pair: z.boolean().optional(),
 });
 const schema = z.object({
-  version: z.enum(["0.1.0", "0.1.1", "0.1.2", "0.1.3"]).default("0.1.1"),
+  version: z
+    .enum(["0.1.0", "0.1.1", "0.1.2", "0.1.3", "0.1.4"])
+    .default("0.1.1"),
   increment: z.number().positive().default(5),
   auto: z.boolean().default(true),
   buzz: z.boolean().default(false),
@@ -162,6 +167,13 @@ const schema = z.object({
       log: key,
       weight: num,
       scope: key.optional(),
+      performance: z
+        .object({
+          amount: num.positive(),
+          unit: z.enum(["s", "reps"]),
+          side: text.optional(),
+        })
+        .optional(),
       selection: num.optional(),
     }),
   ),
@@ -182,10 +194,14 @@ export function migrate(raw: unknown): Data {
   const d = schema.parse(raw);
   if (["0.1.0", "0.1.1"].includes(d.version) && d.routines.length !== 7)
     throw Error("Unexpected campaign count");
-  if (d.version !== "0.1.3") {
+  if (d.version !== "0.1.3" && d.version !== "0.1.4") {
     install(d);
     upgradeGym(d);
     d.version = "0.1.3";
+  }
+  if (d.version !== "0.1.4") {
+    installBody(d);
+    d.version = "0.1.4";
   }
   if (d.routines.length !== 14) throw Error("Incomplete campaigns");
   for (const s of d.sessions)
@@ -259,6 +275,7 @@ export function validate(raw: unknown) {
   function checkValues(exercise: Exercise, v: Log["values"]) {
     const fields = [
       ...fieldsFor(exercise),
+      ...(plank(exercise.id) ? ["duration sec", "side"] : []),
       ...extraFields,
       "stack selection",
       "lb",
@@ -310,6 +327,14 @@ export function validate(raw: unknown) {
     check(!l.round || ref?.s.circuit?.roundIds?.includes(l.round));
     const v = l.values;
     checkValues(e, v);
+    if (ref?.i.seconds) {
+      check(
+        plank(e.id) &&
+          +v["duration sec"] > 0 &&
+          (!lateralHold(e.id) || !!v.side),
+      );
+      continue;
+    }
     if (l.method !== undefined && [1, 2, 3, 8].includes(l.method)) {
       for (const k of requiredFields(e))
         check(
@@ -332,7 +357,18 @@ export function validate(raw: unknown) {
   }
   const sets = unique(d.sets);
   check(new Set(d.records.map((r) => r.log)).size === d.records.length);
-  for (const r of d.records) check(sets.get(r.log)?.exercise === r.exercise);
+  for (const r of d.records) {
+    const l = sets.get(r.log);
+    check(l?.exercise === r.exercise);
+    if (r.performance && l) {
+      const perf = bodyBest(l);
+      check(
+        perf?.amount === r.performance.amount &&
+          perf.unit === r.performance.unit &&
+          perf.side === r.performance.side,
+      );
+    }
+  }
   return d;
 }
 
@@ -351,7 +387,9 @@ export function requiredFields(e: Exercise) {
       ].includes(k),
   );
 }
-export function fieldsFor(e: Exercise) {
+export function fieldsFor(e: Exercise, i?: Entry) {
+  if (i?.seconds && plank(e.id))
+    return lateralHold(e.id) ? ["duration sec", "side"] : ["duration sec"];
   const method = tracking(e);
   if (method === 8) return ["work sec", "recovery sec", "cycles"];
   if (method >= 1 && method <= 3) {
