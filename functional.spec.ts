@@ -146,6 +146,8 @@ test("circuit, carries, sled, recovery, completion and exports", async ({
     "Low step-ups",
     "Pallof press",
     "Suitcase carry",
+    "Push-up",
+    "Front plank",
     "Recovery interval",
   ])
     await click(card(p, name), "Skip");
@@ -163,6 +165,8 @@ test("circuit, carries, sled, recovery, completion and exports", async ({
     "Low step-ups",
     "Pallof press",
     "Suitcase carry",
+    "Push-up",
+    "Front plank",
     "Recovery interval",
   ])
     await click(card(p, name), "Skip");
@@ -329,6 +333,8 @@ test("single dumbbell, paired press and stack selections are separate in history
   await field(fly, "reps").fill("15");
   await field(fly, "stack selection").fill("7");
   await click(fly, "Log set");
+  await click(p, "Skip rest");
+  await click(p, "Previous Exercise");
   await click(fly, "Edit set");
   await expect(field(fly, "stack selection")).toHaveValue("7");
   await click(fly, "Save changes");

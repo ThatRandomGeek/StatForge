@@ -92,7 +92,7 @@ test("two carry efforts, balanced sides, extra work, edit and undo", async ({
   await click(p, "Skip rest");
   await expect(field(p, "Side")).toHaveValue("Right");
   await click(p, "Log effort");
-  await expect(p.locator(".exercise-top h2")).toHaveText("Cool-down");
+  await expect(p.locator(".exercise-top h2")).toHaveText("Sit-up");
   const saved = validate(await snapshot(p));
   const suit = saved.sessions[0].items.find((i) => i.exercise === "suitcase")!;
   expect(progress(saved, suit).done).toBe(true);
@@ -283,4 +283,213 @@ test("replace remaining carry work with a timed hold and preserve the original l
   ).toContainText("Substituted");
   const d = validate(await snapshot(p));
   expect(d.sets.map((l) => l.exercise)).toEqual(["farmer", "hold", "hold"]);
+});
+test("bodyweight set targets, timed plank, records, previous performance and offline history", async ({
+  page: p,
+  context,
+}) => {
+  await begin(p, "Sunday");
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await context.setOffline(true);
+  await p.reload();
+  await jump(p, "Push-up");
+  await expect(field(p, "reps")).toHaveValue("8");
+  await click(p, "Log set");
+  await expect(p.getByText("1 of 2 sets completed")).toBeVisible();
+  await click(p, "Skip rest");
+  await field(p, "reps").fill("10");
+  await click(p, "Log set");
+  await expect(p.locator(".exercise-top h2")).toHaveText("Front plank");
+  await click(p, "Skip rest");
+  await expect(field(p, "duration sec")).toHaveValue("20");
+  await click(p, "Start work");
+  await p.waitForTimeout(1100);
+  await click(p, "Stop");
+  const seconds = Number(await field(p, "duration sec").inputValue());
+  expect(seconds).toBeGreaterThan(0);
+  expect(seconds).toBeLessThan(20);
+  await click(p, "Log time");
+  await click(p, "Skip rest");
+  await field(p, "duration sec").fill("25");
+  await click(p, "Log time");
+  await expect(p.locator(".exercise-top h2")).toHaveText("Cool-down");
+  p.once("dialog", (d) => d.accept());
+  await click(p, "Finish");
+  await expect(p.getByText("18 reps · 0 lb lifted")).toBeVisible();
+  await expect(p.getByText("Bodyweight · 18 reps")).toBeVisible();
+  const d = validate(await snapshot(p));
+  expect(d.records.map((r) => r.performance?.amount)).toEqual([
+    8,
+    10,
+    seconds,
+    25,
+  ]);
+  await p.reload();
+  await click(p, "Sunday");
+  await click(p, "Start workout");
+  await jump(p, "Push-up");
+  await expect(p.locator(".previous summary")).toContainText("10 reps");
+  await jump(p, "Front plank");
+  await expect(p.locator(".previous summary")).toContainText("25");
+});
+test("left and right plank quotas, duration records and safe effort", async ({
+  page: p,
+}) => {
+  await begin(p);
+  await jump(p, "Side plank");
+  const side = field(p, "Side");
+  for (const [n, s] of ["Left", "Left", "Right", "Right"].entries()) {
+    await side.selectOption(s);
+    await field(p, "duration sec").fill(String(15 + n));
+    if (n === 3) {
+      await p.locator(".effort summary").click();
+      await p.getByLabel("RIR (0–10)").fill("0");
+    }
+    await click(p, "Log time");
+    if (n < 3) {
+      await expect(p.locator(".exercise-top h2")).toHaveText("Side plank");
+      await click(p, "Skip rest");
+      await p.reload();
+    }
+  }
+  await expect(p.locator(".exercise-top h2")).toHaveText("Cool-down");
+  p.once("dialog", (d) => d.accept());
+  await click(p, "Finish");
+  await expect(p.getByText(/Personal records ·/)).toContainText(
+    "Side plank Right 17 s",
+  );
+  const d = validate(await snapshot(p));
+  expect(d.records.map((r) => r.performance?.amount)).toEqual([15, 16, 17]);
+  expect(d.sets).toHaveLength(4);
+});
+test("offline bodyweight guide coverage and campaign distribution", async ({
+  page: p,
+  context,
+}) => {
+  await begin(p, "Saturday");
+  const d = await snapshot(p);
+  const targets = [
+    ["15", "12"],
+    ["situp", "side-full"],
+    ["12"],
+    ["situp", "15", "12"],
+    [],
+    ["15", "situp"],
+    ["15", "12"],
+  ];
+  targets.forEach((expected, day) => {
+    const items = d.routineExercises.filter(
+      (i) => i.routine === "forge-" + day,
+    );
+    for (const key of expected)
+      expect(items.find((i) => i.exercise === key)?.count).toBe(
+        day === 6 ? 1 : 2,
+      );
+  });
+  expect(d.routines.find((r) => r.id === "forge-4")?.rest).toBe(true);
+  for (const id of targets[6])
+    expect(
+      d.sessions[0].items.filter((i) => i.exercise === id).map((i) => i.round),
+    ).toEqual([0, 1]);
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await context.setOffline(true);
+  await p.reload();
+  await click(p, "Settings");
+  await p
+    .locator("details.guide")
+    .evaluateAll((els) =>
+      els.forEach((e) => ((e as HTMLDetailsElement).open = true)),
+    );
+  for (const id of [
+    "15",
+    "incline-push",
+    "knee-push",
+    "situp",
+    "crunch",
+    "12",
+    "knee-plank",
+    "side-full",
+    "side",
+  ]) {
+    const svg = p.locator('svg[data-pose="' + id + '"]');
+    await expect(svg).toBeVisible();
+    for (const color of ["#ef4a43", "#f99a45"])
+      expect(
+        await svg.locator('[fill="' + color + '"]').count(),
+      ).toBeGreaterThan(0);
+    const guide = svg.locator("..");
+    for (const phrase of ["Primary", "Secondary", "Easier", "Harder", "Solo"])
+      await expect(guide).toContainText(phrase);
+  }
+});
+test("side plank substitution carries only remaining side targets", async ({
+  page: p,
+}) => {
+  await begin(p);
+  await jump(p, "Side plank");
+  await click(p, "Log time");
+  await click(p, "Skip rest");
+  await click(p, "Substitute");
+  await field(p, "Substitute exercise").selectOption({
+    label: "Modified side plank",
+  });
+  await expect(field(p, "Side")).toHaveValue("Right");
+  for (const side of ["Right", "Left", "Right"]) {
+    await field(p, "Side").selectOption(side);
+    await click(p, "Log time");
+    await click(p, "Skip rest");
+  }
+  await expect(p.locator(".exercise-top h2")).toHaveText("Cool-down");
+  expect(validate(await snapshot(p)).sets).toHaveLength(4);
+});
+test("v0.1.3 minute logs, custom targets and active workouts remain unchanged", async ({
+  page: p,
+}) => {
+  await begin(p);
+  const d = await snapshot(p);
+  d.version = "0.1.3";
+  d.sessions[0].items = d.sessions[0].items.filter(
+    (i) => i.exercise !== "situp" && i.exercise !== "side-full",
+  );
+  d.routineExercises = d.routineExercises.filter(
+    (i) => !i.id.includes("-body-"),
+  );
+  d.exercises = d.exercises.filter(
+    (e) =>
+      ![
+        "side-full",
+        "knee-plank",
+        "situp",
+        "crunch",
+        "incline-push",
+        "knee-push",
+      ].includes(e.id),
+  );
+  const custom = d.routineExercises.find((i) => i.id === "forge-0-fly")!;
+  custom.count = 3;
+  const old = {
+    ...d.sessions[0],
+    id: "prior",
+    end: Date.now(),
+    running: 0,
+    cursor: "review",
+    items: [{ id: "old-hold", exercise: "side", target: "0.25", count: 1 }],
+  };
+  d.sessions.unshift(old);
+  d.sets.push({
+    id: "old",
+    exercise: "side",
+    session: "prior",
+    item: "old-hold",
+    mode: 5,
+    method: 5,
+    gear: "0",
+    gym: "bartolo",
+    values: { min: "0.25" },
+  });
+  const updated = validate(d);
+  expect(updated.sets).toEqual(d.sets);
+  expect(updated.sessions).toEqual(d.sessions);
+  expect(updated.routineExercises).toContainEqual(custom);
+  expect(validate(updated)).toEqual(updated);
 });

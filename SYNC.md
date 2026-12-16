@@ -1,10 +1,10 @@
 # Offline schema and future Google Sheets design
 
-StatForge 0.1.3 is local only. The StorageAdapter interface in data.ts separates the React application from the IndexedDB snapshot. It uses database statforge, store state and the existing v1 key. The snapshot version is independent of the IndexedDB version. No remote adapter, OAuth client, API key or upload is present.
+StatForge 0.1.4 is local only. The StorageAdapter interface in data.ts separates the React application from the IndexedDB snapshot. It uses database statforge, store state and the existing v1 key. The snapshot version is independent of the IndexedDB version. No remote adapter, OAuth client, API key or upload is present.
 
 ## Migration
 
-schema.ts parses unversioned 0.1.0, 0.1.1, 0.1.2 and 0.1.3 snapshots. The older seven routines stay first in their original order and the new seven follow them. Catalog IDs are stable strings and user records use UUIDs. The installer matches existing named exercises and equipment before adding defaults. It associates the supplied inventory with Bartolo Forte. Legacy equipment availability flags are retained separately from the new profile assignments. Existing completed logs keep their original lb or kg strings. Old draft kg inputs convert to lb for continued entry. Historical loads without explicit mode are labelled in History and excluded from known-load volume. Editing such a set explicitly assigns a method. Old records remain separate from newly measured performance.
+schema.ts parses unversioned 0.1.0, 0.1.1, 0.1.2, 0.1.3 and 0.1.4 snapshots. The older seven routines stay first in their original order and the new seven follow them. Catalog IDs are stable strings and user records use UUIDs. The installer matches existing named exercises and equipment before adding defaults. It associates the supplied inventory with Bartolo Forte. Legacy equipment availability flags are retained separately from the new profile assignments. Existing completed logs keep their original lb or kg strings. Old draft kg inputs convert to lb for continued entry. Historical loads without explicit mode are labelled in History and excluded from known-load volume. Editing such a set explicitly assigns a method. Old records remain separate from newly measured performance.
 
 settings/local and table/id entries in the metadata map have createdAt, updatedAt (Unix milliseconds), status and optional deleted flag. Migration time is the first local tracking timestamp for old rows. Original session and measurement dates remain the event times. Deletions leave metadata tombstones. The current app uses local status only. A local restore replaces the whole snapshot, including metadata. Export a backup before restoring.
 
@@ -13,6 +13,12 @@ settings/local and table/id entries in the metadata map have createdAt, updatedA
 Only unfinished sessions enter the guided flow on upgrade. The cursor points to the first unresolved item. Each missing planned round gets a stable ID and its own item IDs. Completion is derived from the item’s saved logs, including side balance. A skipped station allows navigation but does not earn a completed round. Completed pre-upgrade sessions keep their recorded round counts. Work uses accumulated milliseconds and a running timestamp. Rest uses a deadline or a paused remainder. The UI stores its place separately from effort values.
 
 The equipment keys second, belt, shrug, step, ball and neck survive the inventory corrections. The former shrug entry now identifies the Ground Base Jammer. Its two exercises use added plates. Station two has a separate exercise and equipment ID. Unchanged factory medicine ball entries become a light farmer’s carry on Friday and low step-ups on Saturday. Edits to those targets are retained and unavailable equipment is filtered when starting a session. Exercise diagrams ship in code and never occupy owner image fields. Carry distances in older logs are already feet per trip. No doubling, scaling, reseeding or personal record rebuild occurs during migration.
+
+### Bodyweight training in 0.1.4
+
+The one-time migration reuses push-up, front plank and modified side plank IDs and adds six exercises. Future Functional Forge sessions use the updated plan. The migration skips existing movements, retains custom target values when adjusting volume, and converts numeric modified side plank targets in that campaign from minutes to seconds. In-progress copies and completed session logs retain their original units and counts.
+
+New plank items carry a seconds flag. Efforts store duration sec and, for lateral holds, side. A mid-exercise substitution can specify independent left and right counts in sideTargets. CSV includes these effort values through Set details. JSON also stores the targets and record metadata. Bodyweight records have a performance object with amount, unit and optional side. Read this field first. The legacy weight column carries zero for these records. Existing minute-only holds lack a side or a per-hold seconds entry and stay in history without retroactive duration awards.
 
 ## Proposed worksheets
 
@@ -36,7 +42,7 @@ Each worksheet should include a stable text ID plus createdAt, updatedAt, delete
 | Intervals | set ID, work seconds, recovery seconds, cycles |
 | Cardio | session, item, exercise and equipment IDs, minutes, km, speed, incline, level, floors |
 | Measurements | event date, original weight and unit, waist inches, notes |
-| Records | exercise, equipment, gym, resistance mode, implement count, log ID, scope and raw maximum |
+| Records | exercise, equipment, gym, resistance mode, implement count, log ID, scope, raw maximum, performance amount, unit and side |
 | Changes | table, record ID, device ID, revision, operation, timestamp, acknowledged revision |
 
 Functional efforts currently share the set ID. Rounds and work intervals carry separate stable IDs. Derived totals are recomputed from logs. The future adapter should map catalog defaults explicitly and preserve unknown values as blank. Machine stack numbers are selection labels, never comparable to plate loads or another machine.

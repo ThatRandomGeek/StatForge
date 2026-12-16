@@ -10,7 +10,7 @@ async function backup(p: Page) {
 }
 test.beforeEach(async ({ page: p }) => {
   await p.goto("/");
-  await p.getByText("v0.1.3").waitFor();
+  await p.getByText("v0.1.4").waitFor();
 });
 test("quick sets, edits, timer recovery and summary", async ({ page: p }) => {
   await p.setViewportSize({ width: 320, height: 660 });
@@ -108,7 +108,7 @@ test("measurement history and guarded restore", async ({ page: p }) => {
   await expect(p.getByText(/161 lb .*\+1 since first/)).toBeVisible();
   await click(p, "Settings");
   const data = await backup(p);
-  expect(data.version).toBe("0.1.3");
+  expect(data.version).toBe("0.1.4");
   const upload = (raw: unknown) =>
     p.getByLabel("Restore JSON backup").setInputFiles({
       name: "backup.json",
@@ -221,7 +221,7 @@ test("custom increment, timer presets, substitution and bodyweight", async ({
   await p.getByLabel("Substitute exercise").selectOption({ label: "Push-up" });
   const push = p.locator("article");
   await push.getByLabel("reps", { exact: true }).fill("5");
-  await push.getByLabel("lb", { exact: true }).fill("0");
+  await expect(push.getByLabel("lb", { exact: true })).toHaveCount(0);
   await push.getByText("Log set").click();
   await expect(p.getByText(/Rest (30|2\d)s/)).toBeVisible();
   await click(p, "Skip rest");

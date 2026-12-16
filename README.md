@@ -1,6 +1,12 @@
-# StatForge v0.1.3
+# StatForge v0.1.4
 
 A mobile-first personal workout tracker built with React, Vite and TypeScript. The campaign follows the device's local Sunday–Saturday week.
+
+## Bodyweight training
+
+[Weekly schedule, exercise illustrations and progression](docs/v014/README.md)
+
+The Functional Forge now includes push-ups, sit-ups and planks. Log each side plank separately. Use the work timer or enter seconds directly. Bodyweight repetitions and timed records are separate from lifting volume.
 
 ## Start training
 
@@ -34,6 +40,6 @@ The app upgrades the existing IndexedDB state in place, retaining IDs, kilogram 
 
 Use one tab at a time. Clearing browser data, eviction or switching origins can make local history unavailable. Before an upgrade or restore, use **Settings → Export JSON**. The versioned backup includes notes, measurements, drafts and images. Keep it private. CSV is for completed workout analysis.
 
-**Restore JSON backup** accepts the original unversioned v0.1.0 export and v0.1.1, v0.1.2 or v0.1.3 JSON. Check the record counts before confirming. Restore replaces the entire local snapshot in one IndexedDB transaction and reloads the app. Invalid references, duplicate IDs and unsupported versions are rejected. Repeated restores replace the same data without appending copies.
+**Restore JSON backup** accepts the original unversioned v0.1.0 export and v0.1.1, v0.1.2, v0.1.3 or v0.1.4 JSON. Check the record counts before confirming. Restore replaces the entire local snapshot in one IndexedDB transaction and reloads the app. Invalid references, duplicate IDs and unsupported versions are rejected. Repeated restores replace the same data without appending copies.
 
 The free Netlify configuration is unchanged. SF-BUG-001 reserves space for detected external fixed Netlify badges and iPhone safe areas. Verify the real branding overlay and physical phone behavior on an approved preview.
