@@ -20,6 +20,7 @@ const image = text
   .regex(/^data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/=]+$/)
   .optional();
 const item = z.object({
+  routine: key.optional(),
   seconds: z.boolean().optional(),
   sideTargets: z.object({ left: num.int(), right: num.int() }).optional(),
   perSide: z.boolean().optional(),
