@@ -50,3 +50,7 @@ Functional efforts currently share the set ID. Rounds and work intervals carry s
 ## Remote work still required
 
 Before enabling any remote writes, obtain owner consent and implement a supported OAuth flow, scoped access, secure token handling and account disconnect. Keep image bytes local unless separately authorized for private Drive file storage. Queue offline operations with idempotent keys and last acknowledged revisions. Reconcile rows by table and ID, never spreadsheet row number. Detect parallel edits and deletion conflicts, present a review, and retain both versions until resolved. Apply validated changes transactionally and retry interrupted batches without duplicating logs. Current timestamps alone cannot resolve multi-device conflicts.
+
+### Final v0.1.4 campaign revision
+
+The optional snapshot field `forgeRevision: 1` distinguishes the reconciled plan from earlier 0.1.4 previews. The first upgrade corrects equipment availability and matches factory entries by ID and prescription before replacing them. Subsequent loads preserve local inventory changes. Active workout copies and past logs keep their existing values. New session entries may include `sourceId`, a reference to the original routine exercise for explicit recurring substitutions. Missing or unmatched references permit session-only changes. Unknown ball load remains absent and contributes no known pounds.

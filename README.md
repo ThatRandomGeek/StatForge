@@ -2,6 +2,8 @@
 
 A mobile-first personal workout tracker built with React, Vite and TypeScript. The campaign follows the device's local Sunday–Saturday week.
 
+[Release notes and iPhone acceptance checklist](CHANGELOG.md)
+
 ## Bodyweight training
 
 [Weekly schedule, exercise illustrations and progression](docs/v014/README.md)
@@ -12,9 +14,9 @@ The Functional Forge now includes push-ups, sit-ups and planks. Log each side pl
 
 **The Functional Forge** is the default six-day campaign. Open Campaign to select the original week, change targets, add or substitute movements, or mark Wednesday as optional rest. Thursday is scheduled recovery. Aim for about an hour, moderate loads, controlled repetitions and 3–4 reps in reserve. Take extra breaks or finish early. Suggestions require a controlled set at the top of the rep range with at least three reps left. No resistance is increased automatically.
 
-Settings → Gym profile manages Bartolo Forte and additional gyms. Assign and verify equipment before use. Disabled items are excluded from future sessions. Cable ropes are separate from sled attachments. Use a locked, stable aerobic step only for controlled bodyweight step-ups. Medicine balls, sled pulls, backward drags and slams are excluded from the default schedule. Slams need a suitable ball and gym permission. Add your own images via the equipment or exercise editor. PNG, WebP and JPEG files up to 16 MB are resized to at most 960 px and stored locally as JPEG. Replace or remove them there. Backups include images.
+Settings → Gym profile manages Bartolo Forte and additional gyms. Assign and verify equipment before use. Disabled items are excluded from future sessions. Cable ropes are separate from sled attachments. Use a locked, stable aerobic step only for controlled bodyweight step-ups. Medicine balls are confirmed. Leave unknown weights blank. The leg press is unverified. Sled pulls, backward drags and slams are excluded from the default schedule. Slams need a suitable ball and gym permission. Add your own images via the equipment or exercise editor. PNG, WebP and JPEG files up to 16 MB are resized to at most 960 px and stored locally as JPEG. Replace or remove them there. Backups include images.
 
-Train copies the plan and shows one exercise at a time. Tap the diagram for setup, muscles, safety and alternatives. Check the selected resistance mode before logging. After each log, check the count at the top. The last required effort turns the page and the final exercise opens review. Use Overview to visit another exercise, Previous to correct a set, and Add Extra Set only if you want more work. Substitution keeps earlier logs. Finish lists unfinished work and lets you end early. [View the mobile walkthrough](docs/v013/README.md).
+Train copies the plan and shows one exercise at a time. Tap the diagram for setup, muscles, safety and alternatives. Check the selected resistance mode before logging. After each log, check the count at the top. The last required effort turns the page and the final exercise opens review. Use Overview to visit another exercise, Previous to correct a set, and Add Extra Set only if you want more work. Substitution keeps earlier logs and replaces remaining work today. Select **Also update future workouts in this routine** to change a linked campaign entry too. Older sessions and ad hoc exercises support today-only changes. Finish lists unfinished work and lets you end early. [View the mobile walkthrough](docs/v013/README.md).
 
 A paired dumbbell press counts two implements, the overhead triceps extension one. Machine selections and assistance stay out of known-load volume. Plate-only volume uses added plates and excludes unknown base resistance. Personal records are grouped by gym, exercise, equipment, resistance method and implement count. Historic logs retain the original source values. Use History to review the summary, notes or set corrections.
 
