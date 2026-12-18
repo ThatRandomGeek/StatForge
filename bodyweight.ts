@@ -218,7 +218,13 @@ export function installBody(d: Data) {
       d.routineExercises.indexOf(anchor ?? rows[rows.length - 1]) +
       (anchor ? 0 : 1);
     for (const exercise of ids) {
-      if (rows.some((i) => i.exercise === exercise)) continue;
+      if (
+        rows.some(
+          (i) =>
+            i.exercise === exercise || i.id === routine + "-body-" + exercise,
+        )
+      )
+        continue;
       const i = configure({
         exercise,
         count: day === 6 ? 1 : 2,

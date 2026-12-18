@@ -9,7 +9,7 @@ import { Library } from "./library";
 import { Logger, Rest, useDeadline, rebuildRecords } from "./logging";
 import { Restore, Summary, Character, round } from "./report";
 import { pounds, fieldsFor } from "./schema";
-import "./navigation";
+import { refreshViewport } from "./navigation";
 import { createRoot } from "react-dom/client";
 import { useState } from "react";
 import {
@@ -112,6 +112,7 @@ function App({ d }: { d: Data }) {
   }
   function go(i: number) {
     setPage(i);
+    refreshViewport();
     window.scrollTo(0, 0);
   }
   const exercise = (e: string) => d.exercises.find((x) => x.id === e)!;
@@ -168,6 +169,7 @@ function App({ d }: { d: Data }) {
             : undefined,
         items: plan.map((i) => ({
           ...i,
+          sourceId: i.id,
           id: id(),
           ...(d.gym !== "bartolo" && i.estimated
             ? { distance: undefined, estimated: false }

@@ -85,14 +85,14 @@ test("survey, conditional availability, optional rest and selectable legacy camp
   const d: Data = JSON.parse(await download(p));
   expect(d.sessions).toHaveLength(0);
   expect(d.gyms[0].name).toBe("Bartolo Forte");
-  expect(d.equipment.find((g) => g.id === "ball")?.unverified).toBe(true);
+  expect(d.equipment.find((g) => g.id === "ball")?.unverified).toBe(false);
   for (const id of ["second", "belt", "step", "shrug"])
     expect(d.equipment.find((g) => g.id === id)?.available).toBe(true);
   expect(d.equipment.find((g) => g.id === "neck")?.excluded).toBe(true);
   expect(d.routineExercises.some((i) => i.exercise === "stepup")).toBe(true);
   for (const key of ["strap", "kb", "battle", "box"])
     expect(d.equipment.find((g) => g.id === key)?.gyms).toEqual([]);
-  for (const key of ["pull", "drag", "ballcarry", "ballsquat", "slam"]) {
+  for (const key of ["pull", "drag", "legpress", "ballsquat", "slam"]) {
     expect(d.exercises.some((e) => e.id === key)).toBeTruthy();
     expect(d.routineExercises.some((i) => i.exercise === key)).toBeFalsy();
   }
@@ -145,7 +145,7 @@ test("circuit, carries, sled, recovery, completion and exports", async ({
   for (const name of [
     "Low step-ups",
     "Pallof press",
-    "Suitcase carry",
+    "Medicine ball bear-hug carry",
     "Push-up",
     "Front plank",
     "Recovery interval",
@@ -164,7 +164,7 @@ test("circuit, carries, sled, recovery, completion and exports", async ({
     "Farmer’s carry",
     "Low step-ups",
     "Pallof press",
-    "Suitcase carry",
+    "Medicine ball bear-hug carry",
     "Push-up",
     "Front plank",
     "Recovery interval",
@@ -291,7 +291,7 @@ test("equipment photo can be compressed, replaced and removed offline", async ({
   await click(p, "Settings");
   const ball = p
     .locator("details")
-    .filter({ has: p.getByText("Medicine balls · Unverified") });
+    .filter({ has: p.getByText("Medicine balls · Available") });
   await ball.locator("summary").click();
   await ball.getByLabel(/Local reference/).setInputFiles("public/icon-512.png");
   await expect(ball.locator("img")).toHaveAttribute("src", /^data:image\/jpeg/);

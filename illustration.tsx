@@ -873,6 +873,142 @@ pose(
   true,
 );
 
+const hug: Pair = [
+  [82, 89],
+  [101, 76],
+  [158, 89],
+  [139, 76],
+];
+pose(
+  "ballcarry",
+  "Wrap both arms around one light ball. Keep the lane clear and the ball below eye level.",
+  "ball",
+  hug,
+  stride,
+);
+pose(
+  "ballfront",
+  "Hold one ball in both palms, slightly forward of the ribs. Keep elbows soft.",
+  "ball",
+  [
+    [146, 94],
+    [177, 89],
+    [128, 97],
+    [162, 97],
+  ],
+  [
+    [122, 160],
+    [86, 196],
+    [151, 150],
+    [172, 196],
+  ],
+  [113, 118],
+  [117, 58],
+  true,
+);
+pose(
+  "ballsquat",
+  "Stand with feet comfortably apart and a ball close to your chest.",
+  "ball",
+  [
+    [145, 112],
+    [154, 91],
+    [141, 119],
+    [150, 106],
+  ],
+  [
+    [132, 149],
+    [139, 196],
+    [148, 154],
+    [157, 201],
+  ],
+  [92, 151],
+  [118, 94],
+  true,
+);
+pose(
+  "rotate",
+  "Stand with soft knees, one ball near the ribs. Make room to turn your feet.",
+  "ball",
+  [
+    [83, 94],
+    [122, 81],
+    [164, 92],
+    [164, 75],
+  ],
+  [
+    [91, 158],
+    [76, 201],
+    [146, 161],
+    [169, 202],
+  ],
+  [120, 118],
+  [130, 57],
+);
+pose(
+  "ballchop",
+  "Raise a light ball beside one shoulder. Keep both hands on it throughout the diagonal.",
+  "ball",
+  [
+    [86, 85],
+    [123, 109],
+    [175, 82],
+    [163, 111],
+  ],
+  [
+    [90, 158],
+    [72, 201],
+    [148, 160],
+    [165, 202],
+  ],
+  [120, 118],
+  [125, 60],
+);
+pose(
+  "ballmarch",
+  "Stand tall with the ball hugged to the chest. Shift onto one leg and lift the opposite knee only as high as comfortable.",
+  "ball",
+  hug,
+  [
+    [106, 161],
+    [105, 201],
+    [169, 119],
+    [174, 163],
+  ],
+);
+const ballCenters: Record<string, P> = {
+  ballcarry: [120, 76],
+  ballfront: [169, 78],
+  ballsquat: [151, 90],
+  rotate: [143, 75],
+  ballchop: [143, 109],
+  ballmarch: [120, 76],
+};
+function medicineBall([x, y]: P) {
+  return (
+    <g
+      transform={"translate(" + x + " " + y + ")"}
+      stroke="#bfcbd3"
+      strokeWidth="1.5"
+    >
+      <circle r="20" fill="#374859" />
+      <path
+        d="M-17 -10 Q0 3 17 10 M-10 17 Q-1 0 10 -17 M-20 -1 Q-5 2 -3 19 M3 -19 Q6 -2 20 1"
+        fill="none"
+      />
+      <ellipse
+        cx="-6"
+        cy="-10"
+        rx="7"
+        ry="4"
+        fill="#fff"
+        opacity=".16"
+        stroke="none"
+      />
+    </g>
+  );
+}
+
 export const illustrated = Object.keys(positions);
 export const starting = (id: string) =>
   positions[id]?.start ??
@@ -1365,7 +1501,9 @@ export function Illustration({ e }: { e: Exercise }) {
         {leg(1)}
         {arm(-1)}
         {torso}
+        {p.kit === "ball" && medicineBall(ballCenters[e.id])}
         {arm(1)}
+        {p.kit === "ball" && joint(a[1], 5.8)}
         {p.kit === "overhead" && dumbbell([120, 16])}
         {p.kit === "goblet" && dumbbell([139, 90], 90)}
       </g>

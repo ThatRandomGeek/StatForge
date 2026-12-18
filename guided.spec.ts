@@ -265,7 +265,9 @@ test("replace remaining carry work with a timed hold and preserve the original l
   await click(p, "Skip rest");
   await click(p, "Substitute");
   const picker = field(p, "Substitute exercise");
-  await expect(picker).not.toContainText("Medicine ball");
+  await expect(picker).toContainText("Medicine ball front carry");
+  await expect(picker).not.toContainText("Medicine ball slam");
+  await expect(picker).not.toContainText("Leg press");
   await picker.selectOption({ label: "Farmer’s hold" });
   await expect(field(p, "ft per trip")).toHaveCount(0);
   await field(p, "lb per implement").fill("10");
@@ -372,7 +374,7 @@ test("offline bodyweight guide coverage and campaign distribution", async ({
     ["15", "12"],
     ["situp", "side-full"],
     ["12"],
-    ["situp", "15", "12"],
+    ["situp", "incline-push", "12"],
     [],
     ["15", "situp"],
     ["15", "12"],
@@ -492,4 +494,214 @@ test("v0.1.3 minute logs, custom targets and active workouts remain unchanged", 
   expect(updated.sessions).toEqual(d.sessions);
   expect(updated.routineExercises).toContainEqual(custom);
   expect(validate(updated)).toEqual(updated);
+});
+for (const width of [320, 390, 430])
+  test(
+    "keyboard dismissal, shifted badge, tab return and repeated advancement " +
+      width,
+    async ({ page: p, context }) => {
+      await p.setViewportSize({ width, height: 800 });
+      const client = await context.newCDPSession(p);
+      await client.send("Emulation.setSafeAreaInsetsOverride", {
+        insets: { top: 44, bottom: 34 },
+      });
+      await begin(p, "Sunday");
+      const nav = p.locator("nav");
+      const anchored = async () => {
+        await expect(nav).toBeVisible();
+        await expect
+          .poll(() =>
+            nav.evaluate((el) => Math.round(el.getBoundingClientRect().bottom)),
+          )
+          .toBe(800);
+        await expect(nav.locator("button")).toHaveCount(6);
+      };
+      await p.evaluate(() => {
+        const b = document.createElement("div");
+        b.id = "netlify-brand";
+        b.style.cssText =
+          "position:fixed;width:154px;height:38px;bottom:18px;right:8px;z-index:9999";
+        b.textContent = "Powered by Netlify";
+        document.body.append(b);
+      });
+      await expect(nav).toHaveCSS("padding-bottom", "60px");
+      await click(p, "Start work");
+      const keyboard = async (show: boolean) => {
+        await p.evaluate((show) => {
+          const v = visualViewport!;
+          if (show)
+            Object.defineProperty(v, "height", {
+              configurable: true,
+              value: 460,
+            });
+          else Reflect.deleteProperty(v, "height");
+          document.getElementById("netlify-brand")!.style.bottom = show
+            ? "310px"
+            : "18px";
+          v.dispatchEvent(new Event("resize"));
+          v.dispatchEvent(new Event("scroll"));
+        }, show);
+      };
+      await field(p, "min").fill("4");
+      await keyboard(true);
+      await expect(nav).toBeHidden();
+      await field(p, "min").blur();
+      await expect(nav).toHaveCSS("padding-bottom", "34px");
+      await keyboard(false);
+      await anchored();
+      await expect(nav).toHaveCSS("padding-bottom", "60px");
+      await expect(field(p, "min")).toHaveValue("4");
+      await expect(button(p, "Pause work")).toBeVisible();
+      await click(p, "Reset");
+      await click(p, "Log time");
+      await expect(p.locator(".exercise-top h2")).toHaveText(
+        "Dumbbell bench press",
+      );
+      await field(p, "lb per dumbbell").fill("12");
+      await keyboard(true);
+      await expect(nav).toBeHidden();
+      await keyboard(false);
+      await anchored();
+      await click(p, "Log set");
+      await click(p, "Pause rest");
+      await click(p, "Stats");
+      await click(p, "Train");
+      await expect(field(p, "lb per dumbbell")).toHaveValue("12");
+      await expect(button(p, "Resume rest")).toBeVisible();
+      await p.evaluate(() => {
+        document.querySelector("nav")!.style.bottom = "290px";
+        document.getElementById("netlify-brand")!.style.bottom = "290px";
+        document.dispatchEvent(new Event("visibilitychange"));
+        window.dispatchEvent(new Event("pageshow"));
+      });
+      await anchored();
+      await expect(nav).toHaveCSS("padding-bottom", "34px");
+      await p.evaluate(() => {
+        document.querySelector("nav")!.style.removeProperty("bottom");
+        document.getElementById("netlify-brand")!.style.bottom = "18px";
+        window.dispatchEvent(new Event("orientationchange"));
+      });
+      await anchored();
+      await click(p, "Skip rest");
+      await click(p, "Log set");
+      await click(p, "Skip rest");
+      await anchored();
+      await expect(p.locator(".exercise-top h2")).toHaveText(
+        "Incline dumbbell press",
+      );
+      await expect(nav).toHaveCSS("padding-bottom", "60px");
+      await button(p, "Log set").click({ trial: true });
+      expect((await snapshot(p)).sets).toHaveLength(2);
+    },
+  );
+test("equipment corrections, six offline ball guides and both substitution scopes", async ({
+  page: p,
+  context,
+}) => {
+  await begin(p, "Tuesday");
+  const d = validate(await snapshot(p));
+  for (const id of ["press", "hip", "multi"])
+    expect(d.equipment.find((g) => g.id === id)?.unverified).toBe(true);
+  const day = (n: number) =>
+    d.routineExercises.filter((i) => i.routine === "forge-" + n);
+  expect(day(2).map((i) => i.exercise)).toContain("belt");
+  expect(day(3).map((i) => i.exercise)).toEqual(
+    expect.arrayContaining(["rotate", "ballmarch", "incline-push"]),
+  );
+  expect(
+    day(3)
+      .filter((i) => i.optional)
+      .map((i) => i.exercise),
+  ).toEqual(expect.arrayContaining(["situp", "incline-push", "12"]));
+  expect(day(5).map((i) => i.exercise)).toContain("jammer");
+  expect(day(6).find((i) => i.exercise === "ballcarry")?.circuit).toBe(true);
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await context.setOffline(true);
+  await p.reload();
+  await jump(p, "Belt squat");
+  await field(p, "added plates lb").fill("25");
+  await click(p, "Log set");
+  await click(p, "Skip rest");
+  await click(p, "Substitute");
+  await expect(field(p, "Substitute exercise")).not.toContainText("Leg press");
+  await p.getByLabel(/Also update future/).check();
+  await field(p, "Substitute exercise").selectOption({
+    label: "Medicine ball squat",
+  });
+  await expect(field(p, "lb")).toHaveValue("");
+  await field(p, "lb").fill("8");
+  await click(p, "Log set");
+  await click(p, "Skip rest");
+  await expect(p.locator(".exercise-top h2")).toHaveText("Lying leg curl");
+  await click(p, "Substitute");
+  await field(p, "Substitute exercise").selectOption({
+    label: "Medicine ball front carry",
+  });
+  await p.reload();
+  await expect(field(p, "ft per trip")).toHaveValue("60");
+  await field(p, "lb per implement").fill("10");
+  await click(p, "Log effort");
+  const next = validate(await snapshot(p));
+  expect(
+    next.routineExercises.find((i) => i.id === "forge-2-legpress"),
+  ).toMatchObject({ exercise: "ballsquat", count: 2 });
+  expect(
+    next.routineExercises.find((i) => i.id === "forge-2-legcurl")?.exercise,
+  ).toBe("legcurl");
+  expect(next.sets.map((l) => l.exercise)).toEqual([
+    "belt",
+    "ballsquat",
+    "ballfront",
+  ]);
+  expect(external(next.sets[2])).toBe(10);
+  expect(distance(next.sets[2])).toBe(60);
+  await click(p, "Settings");
+  await p
+    .locator("details.guide")
+    .evaluateAll((els) =>
+      els.forEach((el) => ((el as HTMLDetailsElement).open = true)),
+    );
+  await expect(p.locator("svg[data-pose]")).toHaveCount(56);
+  for (const id of [
+    "ballcarry",
+    "ballfront",
+    "ballsquat",
+    "rotate",
+    "ballchop",
+    "ballmarch",
+  ]) {
+    const svg = p.locator('svg[data-pose="' + id + '"]');
+    await expect(svg).toBeVisible();
+    for (const color of ["#ef4a43", "#f99a45"])
+      expect(
+        await svg.locator('[fill="' + color + '"]').count(),
+      ).toBeGreaterThan(0);
+  }
+});
+test("bodyweight preview migration preserves edited leg press and earlier workout copies", async ({
+  page: p,
+}) => {
+  await begin(p, "Tuesday");
+  const d = await snapshot(p);
+  delete d.forgeRevision;
+  const row = d.routineExercises.find((i) => i.id === "forge-2-legpress")!;
+  row.exercise = "legpress";
+  row.count = 4;
+  row.load = "25";
+  d.sessions[0].items.find((i) => i.exercise === "belt")!.exercise = "legpress";
+  d.equipment.find((g) => g.id === "ball")!.unverified = true;
+  d.equipment.find((g) => g.id === "press")!.unverified = false;
+  d.exercises = d.exercises.filter(
+    (e) => !["ballfront", "ballmarch"].includes(e.id),
+  );
+  const upgraded = validate(d);
+  expect(upgraded.sessions).toEqual(d.sessions);
+  expect(upgraded.routineExercises).toContainEqual(row);
+  expect(upgraded.equipment.find((g) => g.id === "press")?.unverified).toBe(
+    true,
+  );
+  expect(upgraded.equipment.find((g) => g.id === "ball")?.unverified).toBe(
+    false,
+  );
+  expect(validate(upgraded)).toEqual(upgraded);
 });

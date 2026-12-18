@@ -1,4 +1,4 @@
-import { modes } from "./catalog";
+import { modes, isBall } from "./catalog";
 import { weight, type Data, type Log, type Session } from "./schema";
 export const round = (n: number) => +n.toFixed(2);
 export const distance = (l: Log) =>
@@ -12,6 +12,7 @@ export const load = (l: Log) =>
   );
 export function external(l: Log) {
   const v = l.values;
+  if (isBall(l.exercise) && !v.lb && !v["lb per implement"]) return null;
   if (l.mode === undefined || l.mode === 4 || l.mode === 7) return null;
   if (l.mode === 5 || l.mode === 8) return 0;
   if (l.mode === 3 && v["added plates lb"] !== undefined)
@@ -24,6 +25,7 @@ export const description = (l: Log) => {
     total = external(l);
   return [
     modes[l.mode],
+    isBall(l.exercise) && total === null ? "Ball weight unknown" : "",
     total !== null && total > 0
       ? round(total) +
         " lb " +

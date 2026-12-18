@@ -1,3 +1,4 @@
+import { refreshViewport } from "./navigation";
 import { useLayoutEffect, useRef, useState } from "react";
 import {
   ListChecks,
@@ -41,6 +42,7 @@ export function Guided({
   elapsed: string;
   details: (l: Log) => string;
 }) {
+  const [recurring, setRecurring] = useState(false);
   const [overview, show] = useState(false);
   const guideModal = useRef<HTMLDialogElement>(null);
   const [choice, choose] = useState<{
@@ -48,8 +50,10 @@ export function Guided({
     cursor?: string;
   }>();
   const picking = choice?.cursor === s.cursor ? choice?.action : undefined;
-  const pick = (action?: "Add" | "Substitute") =>
+  const pick = (action?: "Add" | "Substitute") => {
+    setRecurring(false);
     choose(action ? { action, cursor: s.cursor } : undefined);
+  };
   const remaining = s.restPaused ?? Math.max(0, s.rest - Date.now());
   const recovering = !!(s.recoveryFrom && remaining);
   const current = s.items.find((i) => i.id === s.cursor);
@@ -66,6 +70,14 @@ export function Guided({
   const next = current && adjacent(d, s, current);
   const e = current && exercise(current),
     g = e && guide(e);
+  const template = current?.sourceId
+    ? d.routineExercises.find(
+        (row) =>
+          row.id === current.sourceId &&
+          row.routine === s.routine &&
+          row.exercise === current.exercise,
+      )
+    : undefined;
   const logs = current ? logsFor(d, current) : [];
   const p = current && progress(d, current, logs);
   const old = d.sessions
@@ -109,8 +121,15 @@ export function Guided({
   }
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
+    refreshViewport();
   }, [s.cursor, overview, recovering]);
 
+  useLayoutEffect(() => {
+    if (picking)
+      document
+        .querySelector(".replacement")
+        ?.scrollIntoView({ block: "center" });
+  }, [picking]);
   const summary = (
     <div className="exercise-list">
       {s.items.map((i, n) => {
@@ -416,6 +435,140 @@ export function Guided({
             </section>
           )}
           <section className="tools">
+            {picking && (
+              <div className="replacement">
+                {picking === "Substitute" && (
+                  <>
+                    <small>
+                      {recurring
+                        ? "This workout and future sessions"
+                        : "This workout only"}{" "}
+                      · Remaining work
+                    </small>
+                    {template && (
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={recurring}
+                          onChange={(ev) => setRecurring(ev.target.checked)}
+                        />{" "}
+                        Also update future workouts in this routine
+                      </label>
+                    )}
+                  </>
+                )}
+                <select
+                  autoFocus
+                  aria-label={picking + " exercise"}
+                  value=""
+                  onChange={(ev) => {
+                    const x = d.exercises.find(
+                      (x) => x.id === ev.target.value,
+                    )!;
+                    const sub = picking === "Substitute" && current;
+                    const i = entry(
+                      x.id,
+                      sub
+                        ? Math.max(1, status(sub).target - status(sub).credited)
+                        : 1,
+                      tracking(x) === 6
+                        ? "10"
+                        : tracking(x) === 0
+                          ? "10–15"
+                          : "easy",
+                    );
+                    configure(i);
+                    if (x.category === "Carry" || x.id === "ballmarch")
+                      i.duration = "20";
+                    if (x.id === "push" && s.gym === "bartolo") {
+                      i.distance = "30";
+                      i.estimated = true;
+                    }
+                    if (tracking(x) === 4 && !body[x.id]) i.target = "10";
+                    if (tracking(x) === 5 && !i.seconds) i.target = "1";
+                    if (sub) {
+                      if (
+                        i.seconds &&
+                        lateralHold(i.exercise) &&
+                        sub.seconds &&
+                        lateralHold(sub.exercise)
+                      ) {
+                        const prior = status(sub);
+                        i.sideTargets = {
+                          left: Math.max(
+                            0,
+                            (sub.sideTargets?.left ?? sub.count) - prior.left,
+                          ),
+                          right: Math.max(
+                            0,
+                            (sub.sideTargets?.right ?? sub.count) - prior.right,
+                          ),
+                        };
+                        i.count = sub.count;
+                      }
+                      i.sourceId = sub.sourceId;
+                      i.optional = sub.optional;
+                      const replaceTarget = (row: Entry) => {
+                        Object.assign(row, {
+                          exercise: x.id,
+                          target: i.target,
+                          seconds: i.seconds,
+                          perSide: i.perSide,
+                          load: undefined,
+                          mode: undefined,
+                          distance: i.distance,
+                          duration: i.duration,
+                          estimated: i.estimated,
+                        });
+                      };
+                      if (recurring && template) replaceTarget(template);
+                      if (sub.sourceId && sub.round !== undefined) {
+                        for (const future of s.items.slice(index + 1)) {
+                          if (
+                            future.sourceId === sub.sourceId &&
+                            future.exercise === sub.exercise &&
+                            !future.draft &&
+                            !future.work &&
+                            status(future).status === "Not started"
+                          )
+                            replaceTarget(future);
+                        }
+                      }
+                      sub.replaced = i.id;
+                      i.substituteOf = sub.id;
+                      i.circuit = sub.circuit;
+                      i.round = sub.round;
+                      s.items.splice(index + 1, 0, i);
+                    } else s.items.push(i);
+                    go(i);
+                  }}
+                >
+                  <option value="" disabled>
+                    {picking} exercise
+                  </option>
+                  {d.exercises
+                    .filter(
+                      (x) =>
+                        !x.archived &&
+                        available(d, x) &&
+                        (picking !== "Substitute" || x.id !== e?.id),
+                    )
+                    .sort((a, b) => {
+                      if (picking !== "Substitute") return 0;
+                      const score = (x: typeof a) =>
+                        Number(guide(x).primary === g?.primary) * 2 +
+                        Number(!!x.category && x.category === e?.category);
+                      return score(b) - score(a);
+                    })
+                    .map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.name}
+                      </option>
+                    ))}
+                </select>
+                <button onClick={() => pick()}>Cancel</button>
+              </div>
+            )}
             <div className="actions">
               <button disabled={!s.running} onClick={() => pick("Add")}>
                 + Add exercise
@@ -432,66 +585,6 @@ export function Guided({
                 </button>
               )}
             </div>
-            {picking && (
-              <select
-                aria-label={picking + " exercise"}
-                value=""
-                onChange={(ev) => {
-                  const x = d.exercises.find((x) => x.id === ev.target.value)!;
-                  const sub = picking === "Substitute" && current;
-                  const i = entry(
-                    x.id,
-                    sub
-                      ? Math.max(1, status(sub).target - status(sub).credited)
-                      : 1,
-                    tracking(x) === 6
-                      ? "10"
-                      : tracking(x) === 0
-                        ? "10–15"
-                        : "easy",
-                  );
-                  configure(i);
-                  if (sub) {
-                    if (
-                      i.seconds &&
-                      lateralHold(i.exercise) &&
-                      sub.seconds &&
-                      lateralHold(sub.exercise)
-                    ) {
-                      const prior = status(sub);
-                      i.sideTargets = {
-                        left: Math.max(
-                          0,
-                          (sub.sideTargets?.left ?? sub.count) - prior.left,
-                        ),
-                        right: Math.max(
-                          0,
-                          (sub.sideTargets?.right ?? sub.count) - prior.right,
-                        ),
-                      };
-                      i.count = sub.count;
-                    }
-                    sub.replaced = i.id;
-                    i.substituteOf = sub.id;
-                    i.circuit = sub.circuit;
-                    i.round = sub.round;
-                    s.items.splice(index + 1, 0, i);
-                  } else s.items.push(i);
-                  go(i);
-                }}
-              >
-                <option value="" disabled>
-                  {picking} exercise
-                </option>
-                {d.exercises
-                  .filter((x) => !x.archived && available(d, x))
-                  .map((x) => (
-                    <option key={x.id} value={x.id}>
-                      {x.name}
-                    </option>
-                  ))}
-              </select>
-            )}
             <details>
               <summary>
                 Logging settings · {d.auto ? d.seconds + "s" : "rest off"}

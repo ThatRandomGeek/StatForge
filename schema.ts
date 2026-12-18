@@ -1,7 +1,12 @@
 import { installBody, plank, lateralHold, bodyBest } from "./bodyweight";
 import { prepare } from "./completion";
-import { upgradeGym } from "./catalog";
-import { install, tracking } from "./catalog";
+import {
+  finalizeForge,
+  upgradeGym,
+  install,
+  tracking,
+  isBall,
+} from "./catalog";
 import { z } from "zod";
 const key = z.string().min(1),
   text = z.string(),
@@ -20,6 +25,7 @@ const image = text
   .regex(/^data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/=]+$/)
   .optional();
 const item = z.object({
+  sourceId: key.optional(),
   routine: key.optional(),
   seconds: z.boolean().optional(),
   sideTargets: z.object({ left: num.int(), right: num.int() }).optional(),
@@ -78,6 +84,7 @@ const exercise = z.object({
   pair: z.boolean().optional(),
 });
 const schema = z.object({
+  forgeRevision: z.literal(1).optional(),
   version: z
     .enum(["0.1.0", "0.1.1", "0.1.2", "0.1.3", "0.1.4"])
     .default("0.1.1"),
@@ -193,6 +200,7 @@ export function weight(v: Log["values"]) {
 }
 export function migrate(raw: unknown): Data {
   const d = schema.parse(raw);
+  const previous = d.version !== "0.1.4";
   if (["0.1.0", "0.1.1"].includes(d.version) && d.routines.length !== 7)
     throw Error("Unexpected campaign count");
   if (d.version !== "0.1.3" && d.version !== "0.1.4") {
@@ -204,6 +212,7 @@ export function migrate(raw: unknown): Data {
     installBody(d);
     d.version = "0.1.4";
   }
+  if (previous || !d.forgeRevision) finalizeForge(d);
   if (d.routines.length !== 14) throw Error("Incomplete campaigns");
   for (const s of d.sessions)
     for (const i of s.items) {
@@ -377,6 +386,7 @@ export const extraFields = ["RIR", "RPE", "notes", "technique", "rest sec"];
 export function requiredFields(e: Exercise) {
   return fieldsFor(e).filter(
     (k) =>
+      !(isBall(e.id) && k.includes("lb")) &&
       ![
         "empty sled lb",
         "km/h",

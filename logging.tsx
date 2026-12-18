@@ -10,7 +10,7 @@ import {
   progressNote,
 } from "./metrics";
 import { paired } from "./library";
-import { modes, resistance, tracking } from "./catalog";
+import { modes, resistance, tracking, isBall } from "./catalog";
 import { extraFields, requiredFields } from "./schema";
 import { pounds, type Data } from "./schema";
 import { useEffect, useState } from "react";
@@ -140,6 +140,7 @@ export function Logger({
   const method = tracking(e),
     functional = [1, 2, 3, 8].includes(method),
     timed = fields[0] === "min" || !!i.seconds;
+  const ball = isBall(e.id);
   const carry = e.category === "Carry",
     sled = e.category === "Sled";
   const [editingMode, setMode] = useState<number>();
@@ -229,14 +230,16 @@ export function Logger({
     const v = l.values;
     return [
       v.side,
-      v.implements + " × " + v["lb per implement"] + " lb",
+      ball && !v["lb per implement"]
+        ? "Weight unknown"
+        : v.implements + " × " + v["lb per implement"] + " lb",
       v.trips && round(distance(l)) + " ft",
       v["duration sec"] && v["duration sec"] + "s",
     ]
       .filter(Boolean)
       .join(" · ");
   }
-  const showMode = !functional && !timed;
+  const showMode = !functional && !timed && !ball;
   return (
     <>
       {current.map((l, j) => (
@@ -440,6 +443,7 @@ export function Logger({
             </label>
           )}
           {fields.map((k, j) => {
+            if (ball && k === "implements" && !edit) return null;
             if (k === "lb" && mode === 5 && !edit) return null;
             if (k === "side")
               return (
@@ -504,7 +508,7 @@ export function Logger({
                       trips: "Trips",
                       min: "Minutes",
                     } as Record<string, string>
-                  )[k] ?? label}
+                  )[k] ?? (ball && k === "lb" ? "Ball weight (lb)" : label)}
                 </label>
                 <div className="step">
                   {quick && control(-1)}
@@ -536,7 +540,7 @@ export function Logger({
                         : "any"
                     }
                     placeholder={
-                      k === "empty sled lb"
+                      k === "empty sled lb" || (ball && k.includes("lb"))
                         ? "Unknown"
                         : !timed && !functional && !reps
                           ? "0"
@@ -550,15 +554,17 @@ export function Logger({
           })}
           {(sled || carry) && (
             <div className="live full">
-              {carry
-                ? Number(draft.implements || 0) *
-                    Number(draft["lb per implement"] || 0) +
-                  " lb combined"
-                : draft["empty sled lb"]
-                  ? Number(draft["added plates lb"]) +
-                    Number(draft["empty sled lb"]) +
+              {ball && !draft["lb per implement"]
+                ? "Weight unknown"
+                : carry
+                  ? Number(draft.implements || 0) *
+                      Number(draft["lb per implement"] || 0) +
                     " lb combined"
-                  : "Empty weight unknown"}
+                  : draft["empty sled lb"]
+                    ? Number(draft["added plates lb"]) +
+                      Number(draft["empty sled lb"]) +
+                      " lb combined"
+                    : "Empty weight unknown"}
               {fields.includes("trips") &&
                 " · " +
                   Number(draft.trips) * Number(draft["ft per trip"] || 0) +
