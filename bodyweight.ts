@@ -124,7 +124,11 @@ export const lateralHold = (id: string) => id === "side" || id === "side-full";
 export const plank = (id: string) =>
   lateralHold(id) || id === "12" || id === "knee-plank";
 export function configure(i: Entry) {
-  if (plank(i.exercise)) {
+  if (i.exercise === "anti") {
+    i.duration = "15";
+    i.perSide = true;
+    i.target = "steady";
+  } else if (plank(i.exercise)) {
     i.seconds = true;
     i.perSide = lateralHold(i.exercise);
     i.target = i.perSide ? "15–20" : "20–30";

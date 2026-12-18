@@ -11,6 +11,7 @@ import {
 import { entry, type Entry, type Log, type Session } from "./data";
 import { configure, lateralHold, body } from "./bodyweight";
 import { fieldsFor } from "./schema";
+import { cables } from "./cable";
 import { available, safety, tracking } from "./catalog";
 import {
   addRound,
@@ -276,7 +277,8 @@ export function Guided({
                       : ""}
                     {current.duration ? " · " + current.duration + "s" : ""}
                   </p>
-                  {((e.category === "Carry" && e.type === 2) ||
+                  {(e.id === "anti" ||
+                    (e.category === "Carry" && e.type === 2) ||
                     (current.seconds && lateralHold(e.id))) && (
                     <p>
                       {current.sideTargets
@@ -284,7 +286,7 @@ export function Guided({
                           current.sideTargets.left +
                           " / R " +
                           current.sideTargets.right
-                        : current.perSide
+                        : current.perSide || e.id === "anti"
                           ? current.count + " each side"
                           : "Both sides combined"}{" "}
                       · L {p.left} / R {p.right}
@@ -323,12 +325,13 @@ export function Guided({
                   />
                 )}
               </dialog>
-              {s.routine === "forge-3" && body[e.id] && (
-                <p>
-                  Easy recovery · Choose the low end, shorten holds or skip.
-                  Keep 3–4 reps in reserve.
-                </p>
-              )}
+              {(s.routine === "forge-3" || s.routine === "forge-hd-3") &&
+                body[e.id] && (
+                  <p>
+                    Easy recovery · Choose the low end, shorten holds or skip.
+                    Keep 3–4 reps in reserve.
+                  </p>
+                )}
               {e.gear === "shrug" || e.id === "stepup" ? (
                 <p>{safety(e)}</p>
               ) : null}
@@ -336,7 +339,11 @@ export function Guided({
                 <details className="previous">
                   <summary>Previous · {details(last.at(-1)!)}</summary>
                   {last.map((l) => (
-                    <p key={l.id}>{details(l)}</p>
+                    <p key={l.id}>
+                      {l.values.attachment &&
+                        d.equipment.find((x) => x.id === l.gear)?.name}{" "}
+                      {details(l)}
+                    </p>
                   ))}
                 </details>
               )}
@@ -556,7 +563,15 @@ export function Guided({
                     .sort((a, b) => {
                       if (picking !== "Substitute") return 0;
                       const score = (x: typeof a) =>
-                        Number(guide(x).primary === g?.primary) * 2 +
+                        Number(guide(x).primary === g?.primary) * 5 +
+                        Number(
+                          !!cables[x.id] &&
+                            cables[x.id].pattern ===
+                              cables[e?.id ?? ""]?.pattern,
+                        ) *
+                          4 +
+                        Number(x.difficulty !== "Intermediate") +
+                        Number(!!cables[x.id] && d.campaign === "cable") +
                         Number(!!x.category && x.category === e?.category);
                       return score(b) - score(a);
                     })

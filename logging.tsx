@@ -1,3 +1,14 @@
+import {
+  cables,
+  gear,
+  attachments,
+  stations,
+  ready,
+  setupKeys,
+  conversion,
+  cableBests,
+  configKey,
+} from "./cable";
 import { bodyBest } from "./bodyweight";
 import { advance, progress, recount } from "./completion";
 import { Work } from "./work";
@@ -163,6 +174,41 @@ export function Logger({
     defaults["duration sec"] = i.duration;
   if (i.load && fields.some((k) => k.includes("lb")))
     defaults[fields.find((k) => k.includes("lb"))!] = i.load;
+  const cable = cables[e.id];
+  const gym = s.gym ?? d.gym;
+  const machines = stations(d, e, gym);
+  const choices = cable?.attachments.filter((x) => ready(d, x, gym)) ?? [];
+  const configured = cable && mode === 4 && (!edit || edit.values.attachment);
+  const recent = configured
+    ? d.sets
+        .slice()
+        .reverse()
+        .find(
+          (l) =>
+            l.exercise === e.id &&
+            l.gym === gym &&
+            l.mode === 4 &&
+            machines.includes(l.gear!) &&
+            choices.includes(l.values.attachment),
+        )
+    : undefined;
+  const saved = edit?.values ?? i.draft ?? recent?.values;
+  const station = configured
+    ? (saved?.station ??
+      (i.draft && !i.draft.station ? e.gear : recent?.gear) ??
+      machines[0] ??
+      e.gear)
+    : e.gear;
+  if (configured)
+    Object.assign(defaults, {
+      station,
+      attachment: saved?.attachment ?? choices[0] ?? cable.attachments[0],
+      pulley: saved?.pulley ?? cable.height,
+      cables: saved?.cables ?? (cable.pair ? "2" : "1"),
+      unit: saved?.unit ?? "index",
+      position: saved?.position ?? "",
+      setup: saved?.setup ?? "",
+    });
   const comparable = [...d.sets, ...d.cardio]
     .reverse()
     .find(
@@ -171,7 +217,11 @@ export function Logger({
         l.gym === (s.gym ?? d.gym) &&
         l.mode === mode &&
         l.method === method &&
-        l.gear === e.gear,
+        l.gear === station &&
+        (!configured ||
+          setupKeys.every(
+            (k) => k === "setup" || (l.values[k] ?? "") === defaults[k],
+          )),
     );
   const estimated =
     corrected ??
@@ -197,7 +247,7 @@ export function Logger({
     )
       prev["ft per trip"] = i.distance;
   }
-  if (state.both && !edit) prev.side = state.nextSide;
+  if ((state.both || e.id === "anti") && !edit) prev.side = state.nextSide;
 
   for (const k of ["RIR", "RPE", "technique", "notes"]) delete prev[k];
 
@@ -217,6 +267,25 @@ export function Logger({
     }
   function change(k: string, v: string) {
     const values = { ...draft, [k]: v };
+    if (
+      configured &&
+      [
+        "station",
+        "attachment",
+        "unit",
+        "cables",
+        "pulley",
+        "position",
+      ].includes(k)
+    ) {
+      values.lb = "";
+      delete values["stack selection"];
+      if (k === "station") {
+        values.position = "";
+        values.setup = "";
+      }
+    }
+    if (configured && k === "position" && v && !/^[0-9]+$/.test(v)) return;
     if (edit) setEdit({ ...edit, values });
     else {
       if (sled) i.estimated = estimated;
@@ -239,7 +308,7 @@ export function Logger({
       .filter(Boolean)
       .join(" · ");
   }
-  const showMode = !functional && !timed && !ball;
+  const showMode = !functional && !timed && !ball && !cable;
   return (
     <>
       {current.map((l, j) => (
@@ -316,11 +385,15 @@ export function Logger({
               values["stack selection"] = values[loadKey];
               delete values[loadKey];
             }
+            if (configured)
+              for (const key of ["station", ...setupKeys])
+                values[key] = draft[key] ?? "";
             const measurement = {
+              actual: configured ? conversion(station, values) : undefined,
               values,
               mode,
               method,
-              gear: e.gear,
+              gear: station,
               gym: s.gym ?? d.gym,
               implements:
                 carry && values.implements
@@ -384,6 +457,79 @@ export function Logger({
               Legacy entry · Confirm the resistance method before saving. The
               original load had no explicit method.
             </p>
+          )}
+          {configured && (
+            <details className="full cable-setup">
+              <summary>
+                {gear(d, station)?.name} · {attachments[draft.attachment]} ·{" "}
+                {draft.pulley} {draft.position} · {draft.cables}× {draft.unit} ·
+                Actual resistance unknown
+                {!edit &&
+                (!choices.includes(draft.attachment) ||
+                  !machines.includes(station))
+                  ? " · Unavailable. Change setup or substitute."
+                  : ""}
+              </summary>
+              <p>
+                Recommended · {cable.height}. {cable.start} {cable.exercise.cue}
+              </p>
+              {comparable && (
+                <p>
+                  Previous · {comparable.values.pulley}{" "}
+                  {comparable.values.position} ·{" "}
+                  {comparable.values["stack selection"]}{" "}
+                  {comparable.values.unit}
+                </p>
+              )}
+              {(
+                [
+                  ["station", "Machine", machines],
+                  ["attachment", "Attachment", choices],
+                  [
+                    "pulley",
+                    "Pulley height",
+                    ["Low", "Mid-height", "High", "Custom"],
+                  ],
+                  ["cables", "Cable count", ["1", "2"]],
+                  ["unit", "Stack units", ["index", "lb", "kg"]],
+                ] as const
+              ).map(([key, label, options]) => (
+                <label key={key}>
+                  {label}
+                  <select
+                    aria-label={label}
+                    value={draft[key]}
+                    onChange={(ev) => change(key, ev.target.value)}
+                  >
+                    {[...new Set([...options, draft[key]])].map((v) => (
+                      <option key={v} value={v}>
+                        {key === "station"
+                          ? gear(d, v)?.name
+                          : key === "attachment"
+                            ? attachments[v]
+                            : v}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+              <label>
+                Position number
+                <input
+                  type="number"
+                  min="0"
+                  value={draft.position}
+                  onChange={(ev) => change("position", ev.target.value)}
+                />
+              </label>
+              <label>
+                Setup notes
+                <input
+                  value={draft.setup}
+                  onChange={(ev) => change("setup", ev.target.value)}
+                />
+              </label>
+            </details>
           )}
           {showMode && e.id !== "stepup" && (
             <label className="full">
@@ -520,9 +666,11 @@ export function Logger({
                     type="number"
                     inputMode={reps ? "numeric" : "decimal"}
                     required={
-                      functional
-                        ? requiredFields(e).includes(k)
-                        : j === 0 || reps
+                      configured && k === "lb"
+                        ? true
+                        : functional
+                          ? requiredFields(e).includes(k)
+                          : j === 0 || reps
                     }
                     min={
                       reps || ["trips", "implements", "cycles"].includes(k)
@@ -626,7 +774,13 @@ export function Logger({
             onClick={(ev) => {
               if (ev.detail > 1) ev.preventDefault();
             }}
-            disabled={!!i.work?.since && !edit}
+            disabled={
+              (!!i.work?.since && !edit) ||
+              (!!configured &&
+                !edit &&
+                (!choices.includes(draft.attachment) ||
+                  !machines.includes(station)))
+            }
             className="gold primary"
           >
             {edit
@@ -665,7 +819,12 @@ export function Logger({
 // Records store kilograms for compatibility with v0.1.0. Reuse IDs for surviving records.
 export function rebuildRecords(d: Data) {
   const finished = new Set(d.sessions.filter((s) => s.end).map((s) => s.id));
-  const previous = new Map(d.records.map((r) => [r.log, r.id]));
+  const previous = new Map(
+    d.records
+      .filter((r) => !r.verified && (!r.performance || !cables[r.exercise]))
+      .map((r) => [r.log, r.id]),
+  );
+  const previousCable = new Map(d.records.map((r) => [r.log + r.scope, r.id]));
   const best = new Map<string, number>();
   const legacy = new Set(
     d.sets.filter((l) => l.mode === undefined).map((l) => l.id),
@@ -703,6 +862,7 @@ export function rebuildRecords(d: Data) {
       l.gear,
       l.mode,
       l.implements,
+      ...configKey(l),
     ]);
     const amount = l.mode === 4 ? load(l) : load(l) / pounds;
     if (amount > (best.get(scope) ?? 0)) {
@@ -715,6 +875,34 @@ export function rebuildRecords(d: Data) {
         selection: l.mode === 4 ? amount : undefined,
         scope,
       });
+    }
+    for (const perf of cableBests(l)) {
+      const key = JSON.stringify([scope, amount, perf.unit, perf.side]);
+      if (perf.amount > (best.get(key) ?? 0)) {
+        best.set(key, perf.amount);
+        d.records.push({
+          id: previousCable.get(l.id + key) ?? id(),
+          exercise: l.exercise,
+          log: l.id,
+          weight: 0,
+          scope: key,
+          performance: perf,
+        });
+      }
+    }
+    if (l.actual) {
+      const key = JSON.stringify([scope, "verified", l.actual.source]);
+      if (l.actual.lb > (best.get(key) ?? 0)) {
+        best.set(key, l.actual.lb);
+        d.records.push({
+          id: previousCable.get(l.id + key) ?? id(),
+          exercise: l.exercise,
+          log: l.id,
+          scope: key,
+          weight: l.actual.lb / pounds,
+          verified: true,
+        });
+      }
     }
   }
 }

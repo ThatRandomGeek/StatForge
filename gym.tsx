@@ -1,3 +1,4 @@
+import { cables, attachments, ready, gear as lookup } from "./cable";
 import { body, lateralHold } from "./bodyweight";
 import { useState } from "react";
 import { id } from "./data";
@@ -217,9 +218,13 @@ export function Gym({ d, save }: Props) {
   );
 }
 export function Guidance({ d, e }: { d: Props["d"]; e: Exercise }) {
-  const gear = requirements(e).map((x) =>
-    d.equipment.find((g) => g.id === (d.gearAliases[x] ?? x)),
-  );
+  const cable = cables[e.id];
+  const alternate = d.exercises.find((x) => x.name === e.alternative);
+  const gear = (
+    cable
+      ? [...new Set([d.gearAliases.dual ?? "dual", e.gear])]
+      : requirements(e)
+  ).map((x) => d.equipment.find((g) => g.id === (d.gearAliases[x] ?? x)));
   return (
     <>
       <p>
@@ -235,6 +240,24 @@ export function Guidance({ d, e }: { d: Props["d"]; e: Exercise }) {
         {gear.map((g) => g?.name).join(" + ")} · {modes[resistance(e)]}{" "}
         {!available(d, e) && "· Unavailable in active gym"}
       </p>
+      {cable && (
+        <p>
+          {cable.height} · {cable.start}
+          <br />
+          {cable.attachments
+            .map(
+              (id) =>
+                attachments[id] +
+                " · " +
+                (ready(d, id)
+                  ? "Confirmed"
+                  : lookup(d, id)?.unverified
+                    ? "Unverified"
+                    : "Missing"),
+            )
+            .join(" / ")}
+        </p>
+      )}
       {gear.map(
         (g) =>
           g?.image && (
@@ -261,12 +284,14 @@ export function Guidance({ d, e }: { d: Props["d"]; e: Exercise }) {
               (x) => x.id === "jammer" && !x.archived && available(d, x),
             )
               ? "Standing bilateral jammer press"
-              : (e.alternative ??
-                (e.type >= 3
-                  ? "Comfortable walking"
-                  : e.gear === "1"
-                    ? "Cable exercise for the same muscle group"
-                    : "Bodyweight variation or rest"))}
+              : alternate && (alternate.archived || !available(d, alternate))
+                ? "Choose an available movement in Substitute or rest"
+                : (e.alternative ??
+                  (e.type >= 3
+                    ? "Comfortable walking"
+                    : e.gear === "1"
+                      ? "Cable exercise for the same muscle group"
+                      : "Bodyweight variation or rest"))}
           </p>
         </>
       )}{" "}

@@ -7,13 +7,14 @@ export const logsFor = (d: Data, i: Entry) =>
 export function progress(d: Data, i: Entry, logs: Log[] = logsFor(d, i)) {
   const e = d.exercises.find((e) => e.id === i.exercise)!;
   const sides =
+    e.id === "anti" ||
     (e.category === "Carry" && e.type === 2) ||
     !!(i.seconds && lateralHold(e.id));
   const count = Math.max(1, i.count);
   const split = i.seconds && lateralHold(e.id) ? i.sideTargets : undefined;
   const target = split
     ? split.left + split.right
-    : sides && (i.perSide || i.seconds)
+    : sides && (i.perSide || i.seconds || e.id === "anti")
       ? count * 2
       : count;
   const left = logs.filter((l) => l.values.side === "Left").length;
@@ -91,7 +92,11 @@ export function addRound(s: Session) {
 }
 export function order(s: Session) {
   if (!s.circuit) return;
-  s.items.sort((a, b) => (a.round ?? Infinity) - (b.round ?? Infinity));
+  s.items.sort(
+    (a, b) =>
+      (a.round ?? (a.exercise === "0" ? -1 : Infinity)) -
+      (b.round ?? (b.exercise === "0" ? -1 : Infinity)),
+  );
 }
 export function prepare(d: Data, s: Session) {
   if (s.circuit) {

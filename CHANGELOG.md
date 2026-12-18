@@ -1,6 +1,17 @@
+# StatForge v0.1.5
+
+Includes the unmerged v0.1.4 changes below. The previous production baseline was v0.1.3. [Cable week, artwork, setup guide and iPhone checklist](docs/v015/README.md).
+
+- SF-ENH-031 and 038 identify the adjustable station as HOIST HD1900 and support all six confirmed attachments, including alternatives.
+- SF-ENH-032 and 036 cover 24 placard movements plus 12 functional exercises. Thirty new local poses bring the total to 86.
+- SF-ENH-033 and 043 add an editable cable week with grouped setups, two comfortable circuit rounds and manual ordering. Existing plans remain selectable.
+- SF-ENH-034, 035, 039 and 040 add optional pulley position, cable count, stack units, setup memory and collapsible instructions. Actual resistance stays unknown until the exact configuration has verified data.
+- SF-ENH-037 and 041 support mixed circuits, side-specific holds and equipment-aware substitutions.
+- SF-ENH-042 distinguishes stack and performance records by comparable configuration. Historical selections are unchanged.
+
 # StatForge v0.1.4
 
-Pending owner approval. This release continues the existing bodyweight development branch from production v0.1.3.
+Included in the v0.1.5 production release candidate.
 
 ## Changes
 

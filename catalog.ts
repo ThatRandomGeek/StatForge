@@ -1,3 +1,4 @@
+import { cables, ready, stations } from "./cable";
 import type { Data, Exercise, Entry } from "./schema";
 export const inventory: Record<string, string> = {
   ez: "EZ curl bar",
@@ -542,6 +543,11 @@ const extra: Record<string, string[]> = {
 };
 export const requirements = (e: Exercise) => [e.gear, ...(extra[e.id] ?? [])];
 export function available(d: Data, e: Exercise) {
+  const c = cables[e.id];
+  if (c)
+    return (
+      stations(d, e).length > 0 && c.attachments.some((id) => ready(d, id))
+    );
   return requirements(e).every(
     (id) =>
       id === "0" ||
@@ -573,6 +579,13 @@ export const tracking = (e: Exercise) =>
   e.method ??
   (e.type >= 3 ? 6 : e.type === 1 ? 5 : resistance(e) === 5 ? 4 : 0);
 export function safety(e: Exercise) {
+  if (cables[e.id])
+    return (
+      (cables[e.id].attachments.includes("ankle")
+        ? "Secure cuff and use a fixed hand support. "
+        : "Lock pulley and clip before lifting. ") +
+      "Test with a light selection. Keep clear of the stack, never release under tension and stop before form changes."
+    );
   if (e.gear === "shrug")
     return "Check the placard, stops and plate retainers. Test the lever path unloaded. Stand clear of the arms and lower under control. No explosive drive.";
 

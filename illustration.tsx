@@ -1,3 +1,4 @@
+import { cables as cablesById } from "./cable";
 import type { Exercise } from "./schema";
 import { useId } from "react";
 
@@ -1009,6 +1010,416 @@ function medicineBall([x, y]: P) {
   );
 }
 
+// Original HD1900 poses. Coordinates follow the movement endpoints, not the manual artwork.
+function hd(
+  id: string,
+  a: Pair,
+  l = feet,
+  h: P = [120, 118],
+  t: P = [120, 57],
+  side = true,
+) {
+  const c = cablesById[id];
+  pose(
+    id,
+    c.start,
+    "hd-" + id,
+    a,
+    l,
+    h,
+    t,
+    side,
+    0,
+    ["rear", "bent", "onerow", "vrow", "straight", "clat", "vlat"].includes(id),
+  );
+}
+const support: Pair = [
+  [60, 92],
+  [25, 88],
+  [66, 101],
+  [25, 97],
+];
+const lean: P = [137, 119],
+  reach: P = [91, 79];
+const squat: Pair = [
+  [105, 153],
+  [101, 201],
+  [121, 157],
+  [119, 202],
+];
+const floorPull: Pair = [
+  [91, 165],
+  [50, 199],
+  [100, 174],
+  [63, 204],
+];
+hd("frontdel", [
+  [119, 94],
+  [115, 128],
+  [151, 60],
+  [188, 61],
+]);
+hd(
+  "clat",
+  [
+    [104, 128],
+    [77, 94],
+    [133, 124],
+    [120, 90],
+  ],
+  floorPull,
+  [149, 193],
+  [138, 130],
+);
+hd(
+  "cext",
+  [
+    [166, 47],
+    [201, 31],
+    [152, 39],
+    [188, 24],
+  ],
+  stride,
+  [120, 118],
+  [137, 59],
+);
+hd(
+  "upright",
+  [
+    [66, 58],
+    [99, 81],
+    [175, 58],
+    [141, 81],
+  ],
+  feet,
+  undefined,
+  undefined,
+  false,
+);
+hd("cablecurl", [
+  [120, 96],
+  [91, 69],
+  [105, 96],
+  [79, 66],
+]);
+hd(
+  "bent",
+  [
+    [130, 78],
+    [109, 113],
+    [119, 69],
+    [99, 107],
+  ],
+  feet,
+  lean,
+  reach,
+);
+hd(
+  "cpress",
+  [
+    [160, 63],
+    [196, 61],
+    [146, 69],
+    [182, 67],
+  ],
+  stride,
+);
+hd(
+  "rear",
+  [
+    [85, 93],
+    [88, 126],
+    [181, 57],
+    [216, 54],
+  ],
+  feet,
+  undefined,
+  undefined,
+  false,
+);
+hd(
+  "cshoulder",
+  [
+    [155, 36],
+    [183, 9],
+    [139, 34],
+    [165, 9],
+  ],
+  stride,
+);
+hd(
+  "glutekick",
+  support,
+  [
+    [121, 160],
+    [112, 201],
+    [176, 125],
+    [216, 140],
+  ],
+  lean,
+  reach,
+);
+hd(
+  "hack",
+  [
+    [135, 121],
+    [117, 153],
+    [120, 121],
+    [104, 154],
+  ],
+  [
+    [160, 152],
+    [154, 202],
+    [151, 158],
+    [139, 201],
+  ],
+  [115, 150],
+  [129, 91],
+);
+hd(
+  "donkey",
+  support,
+  [
+    [125, 159],
+    [116, 202],
+    [177, 136],
+    [211, 157],
+  ],
+  lean,
+  reach,
+);
+hd(
+  "toe",
+  [
+    [119, 90],
+    [105, 124],
+    [103, 90],
+    [90, 124],
+  ],
+  [
+    [115, 153],
+    [113, 193],
+    [127, 153],
+    [126, 193],
+  ],
+  [120, 109],
+  [120, 49],
+);
+hd(
+  "ccurl",
+  support,
+  [
+    [125, 160],
+    [115, 201],
+    [155, 156],
+    [193, 137],
+  ],
+  lean,
+  reach,
+);
+hd(
+  "cdead",
+  [
+    [119, 118],
+    [99, 150],
+    [102, 119],
+    [83, 150],
+  ],
+  squat,
+  [149, 142],
+  [111, 96],
+);
+hd(
+  "abduct",
+  [
+    [62, 78],
+    [25, 79],
+    [155, 89],
+    [160, 125],
+  ],
+  [
+    [107, 160],
+    [106, 203],
+    [159, 150],
+    [186, 185],
+  ],
+  undefined,
+  undefined,
+  false,
+);
+hd(
+  "adduct",
+  [
+    [62, 78],
+    [25, 79],
+    [155, 89],
+    [160, 125],
+  ],
+  [
+    [124, 160],
+    [152, 198],
+    [137, 161],
+    [138, 202],
+  ],
+  undefined,
+  undefined,
+  false,
+);
+hd(
+  "turn",
+  [
+    [135, 62],
+    [171, 59],
+    [175, 63],
+    [207, 59],
+  ],
+  stride,
+  undefined,
+  undefined,
+  false,
+);
+hd(
+  "morning",
+  [
+    [93, 116],
+    [86, 81],
+    [77, 111],
+    [77, 77],
+  ],
+  feet,
+  lean,
+  reach,
+);
+hd(
+  "clunge",
+  [
+    [156, 129],
+    [161, 96],
+    [138, 131],
+    [147, 100],
+  ],
+  [
+    [115, 184],
+    [73, 194],
+    [184, 155],
+    [189, 202],
+  ],
+  [144, 151],
+  [151, 91],
+);
+hd(
+  "bend",
+  [
+    [102, 94],
+    [95, 128],
+    [165, 93],
+    [157, 128],
+  ],
+  feet,
+  undefined,
+  [140, 61],
+  false,
+);
+hd(
+  "liftchop",
+  [
+    [133, 49],
+    [165, 27],
+    [175, 44],
+    [185, 17],
+  ],
+  stride,
+  undefined,
+  undefined,
+  false,
+);
+hd(
+  "onerow",
+  [
+    [96, 76],
+    [65, 88],
+    [135, 87],
+    [99, 81],
+  ],
+  stride,
+);
+hd(
+  "onepress",
+  [
+    [128, 92],
+    [131, 126],
+    [146, 64],
+    [182, 62],
+  ],
+  stride,
+);
+hd(
+  "through",
+  [
+    [135, 90],
+    [122, 124],
+    [115, 91],
+    [108, 125],
+  ],
+  stride,
+);
+hd(
+  "vrow",
+  [
+    [140, 92],
+    [106, 80],
+    [125, 99],
+    [96, 86],
+  ],
+  stride,
+);
+hd(
+  "vlat",
+  [
+    [119, 146],
+    [100, 115],
+    [107, 143],
+    [94, 110],
+  ],
+  floorPull,
+  [149, 193],
+  [138, 130],
+);
+hd(
+  "straight",
+  [
+    [120, 101],
+    [111, 136],
+    [102, 103],
+    [96, 136],
+  ],
+  feet,
+  [139, 122],
+  [108, 69],
+);
+hd(
+  "csquat",
+  [
+    [105, 135],
+    [90, 101],
+    [95, 132],
+    [82, 99],
+  ],
+  squat,
+  [146, 148],
+  [119, 94],
+);
+hd(
+  "anti",
+  [
+    [95, 75],
+    [60, 69],
+    [78, 67],
+    [48, 64],
+  ],
+  stride,
+);
+
 export const illustrated = Object.keys(positions);
 export const starting = (id: string) =>
   positions[id]?.start ??
@@ -1054,6 +1465,73 @@ function equipment(p: Pose) {
   const pad = (s: string) => path(s, 15, "#596470");
   const line = (x: P, y: P) => path("M" + x + "L" + y, 2, gold);
 
+  if (p.kit.startsWith("hd-")) {
+    const id = p.kit.slice(3),
+      c = cablesById[id],
+      kit = c.attachments[0];
+    const y = c.height === "Low" ? 195 : c.height === "High" ? 21 : 74;
+    const single = [
+      "onepress",
+      "frontdel",
+      "bend",
+      "onerow",
+      "rear",
+      "clunge",
+    ].includes(id);
+    const end: P =
+      kit === "ankle"
+        ? p.legs[id === "adduct" ? 1 : 3]
+        : single
+          ? id === "bend"
+            ? b
+            : d
+          : [(b[0] + d[0]) / 2, (b[1] + d[1]) / 2];
+    const pivot: P = [end[0] - 10, end[1] + (y - end[1]) * 0.09];
+    return (
+      <>
+        {post(20)}
+        {wheel(26, y, 8)}
+        {line([26, y], c.pair ? b : pivot)}
+        {c.pair && (
+          <>
+            {post(222)}
+            {wheel(216, y, 8)}
+            {line([216, y], d)}
+          </>
+        )}
+        {kit === "ankle" ? (
+          <>
+            {line(pivot, end)}
+            {path("M" + end + "h9", 9, ink)}
+          </>
+        ) : kit === "rope" || kit === "vbar" ? (
+          path("M" + b + "L" + pivot + "L" + d, 4, kit === "rope" ? ink : metal)
+        ) : kit === "bars" || kit === "longbar" ? (
+          <>
+            {line(pivot, end)}
+            {path("M" + b + "L" + d, 5, metal)}
+            {kit === "longbar" &&
+              path("M" + b + "l-17 6M" + d + "l19 4", 5, metal)}
+          </>
+        ) : (
+          <>
+            {!c.pair && line(pivot, end)}
+            {(c.pair ? [b, d] : [end]).map(([x, y]) => (
+              <circle
+                key={x + "-" + y}
+                cx={x}
+                cy={y}
+                r="8"
+                fill="none"
+                stroke={metal}
+                strokeWidth="3"
+              />
+            ))}
+          </>
+        )}
+      </>
+    );
+  }
   switch (p.kit) {
     case "seat":
       return (
@@ -1382,7 +1860,7 @@ export function Illustration({ e }: { e: Exercise }) {
             "translate(" +
             heel +
             ") rotate(" +
-            (angle(knee, heel) - 90) +
+            (angle(knee, heel) - 90 + (e.id === "toe" ? 31 : 0)) +
             ") scale(" +
             (!side ? n : 1) +
             " 1)"

@@ -109,7 +109,7 @@ export function Summary({
               : name(r.exercise) +
                 " " +
                 round(r.selection ?? r.weight * pounds) +
-                (d.sets.find((l) => l.id === r.log)?.mode === 4
+                (!r.verified && d.sets.find((l) => l.id === r.log)?.mode === 4
                   ? " stack selection"
                   : " lb"),
           )

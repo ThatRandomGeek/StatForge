@@ -1,10 +1,10 @@
 # Offline schema and future Google Sheets design
 
-StatForge 0.1.4 is local only. The StorageAdapter interface in data.ts separates the React application from the IndexedDB snapshot. It uses database statforge, store state and the existing v1 key. The snapshot version is independent of the IndexedDB version. No remote adapter, OAuth client, API key or upload is present.
+StatForge 0.1.5 is local only. The StorageAdapter interface in data.ts separates the React application from the IndexedDB snapshot. It uses database statforge, store state and the existing v1 key. The snapshot version is independent of the IndexedDB version. No remote adapter, OAuth client, API key or upload is present.
 
 ## Migration
 
-schema.ts parses unversioned 0.1.0, 0.1.1, 0.1.2, 0.1.3 and 0.1.4 snapshots. The older seven routines stay first in their original order and the new seven follow them. Catalog IDs are stable strings and user records use UUIDs. The installer matches existing named exercises and equipment before adding defaults. It associates the supplied inventory with Bartolo Forte. Legacy equipment availability flags are retained separately from the new profile assignments. Existing completed logs keep their original lb or kg strings. Old draft kg inputs convert to lb for continued entry. Historical loads without explicit mode are labelled in History and excluded from known-load volume. Editing such a set explicitly assigns a method. Old records remain separate from newly measured performance.
+schema.ts parses unversioned 0.1.0, 0.1.1, 0.1.2, 0.1.3, 0.1.4 and 0.1.5 snapshots. The older seven routines stay first in their original order and the two Functional Forge weeks follow them. Catalog IDs are stable strings and user records use UUIDs. The installer matches existing named exercises and equipment before adding defaults. It associates the supplied inventory with Bartolo Forte. Legacy equipment availability flags are retained separately from the new profile assignments. Existing completed logs keep their original lb or kg strings. Old draft kg inputs convert to lb for continued entry. Historical loads without explicit mode are labelled in History and excluded from known-load volume. Editing such a set explicitly assigns a method. Old records remain separate from newly measured performance.
 
 settings/local and table/id entries in the metadata map have createdAt, updatedAt (Unix milliseconds), status and optional deleted flag. Migration time is the first local tracking timestamp for old rows. Original session and measurement dates remain the event times. Deletions leave metadata tombstones. The current app uses local status only. A local restore replaces the whole snapshot, including metadata. Export a backup before restoring.
 
@@ -54,3 +54,11 @@ Before enabling any remote writes, obtain owner consent and implement a supporte
 ### Final v0.1.4 campaign revision
 
 The optional snapshot field `forgeRevision: 1` distinguishes the reconciled plan from earlier 0.1.4 previews. The first upgrade corrects equipment availability and matches factory entries by ID and prescription before replacing them. Subsequent loads preserve local inventory changes. Active workout copies and past logs keep their existing values. New session entries may include `sourceId`, a reference to the original routine exercise for explicit recurring substitutions. Missing or unmatched references permit session-only changes. Unknown ball load remains absent and contributes no known pounds.
+
+### Cable training in 0.1.5
+
+The installer appends seven forge-hd routines with independent IDs and circuit state. Campaign selection, existing plans and session copies are retained. The existing dual station, handles, bar and rope keep their IDs. New attachment keys are longbar, ankle and vbar. The dedicated lat pulldown and row machines remain distinct from the HD1900.
+
+The values map on drafts and logs holds station, attachment, pulley, position, setup, cables, unit and stack selection. CSV includes these in the logged values column. Comparison uses the actual gym, station, exercise, configuration and side. Each log can support a selection record plus distinct performance records for each side. Performance comparisons include the selected stack value. Earlier logs have no inferred setup.
+
+The local conversion registry in cable.ts is empty. Add only verified machine, cable-count and unit profiles with a source and an exact lookup from selected value to total external pounds. A future verified log stores actual.lb and actual.source. Never interpolate, assume a ratio or revise historical selections. Imported actual loads must match an approved profile. There is no remote synchronization.

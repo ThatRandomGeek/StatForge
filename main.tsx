@@ -1,6 +1,7 @@
 import { configure, lateralHold } from "./bodyweight";
 import { Guided } from "./guided";
 import { prepare, pauseWork, progress } from "./completion";
+import { attachments, setupKeys } from "./cable";
 import { available, modes, tracking } from "./catalog";
 import { CircuitSettings } from "./circuit";
 import { FunctionalStats } from "./report";
@@ -68,20 +69,35 @@ const elapsed = (s: Session) =>
   s.elapsed + (s.running ? Date.now() - s.running : 0);
 const date = (n: number) => new Date(n).toDateString();
 const details = (l: Log) =>
-  Object.entries(l.values)
-    .filter(([, v]) => v)
-    .map(
-      ([k, v]) =>
-        v +
-        " " +
-        (k === "duration sec"
-          ? "sec"
-          : k === "lb" && l.mode === 4
-            ? "stack selection"
-            : k === "lb per dumbbell" && l.mode === 1
-              ? "lb (one dumbbell)"
-              : k),
-    )
+  [
+    Object.entries(l.values)
+      .filter(([k, v]) => v && !setupKeys.includes(k) && k !== "station")
+      .map(
+        ([k, v]) =>
+          v +
+          " " +
+          (k === "duration sec"
+            ? "sec"
+            : k === "lb" && l.mode === 4
+              ? "stack selection"
+              : k === "lb per dumbbell" && l.mode === 1
+                ? "lb (one dumbbell)"
+                : k),
+      )
+      .join(" · "),
+    l.values.attachment
+      ? [
+          l.values.unit,
+          attachments[l.values.attachment],
+          l.values.pulley,
+          l.values.position,
+          l.values.cables + " cable(s)",
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : "",
+  ]
+    .filter(Boolean)
     .join(" · ");
 const root = createRoot(document.getElementById("root")!);
 async function boot() {
@@ -116,7 +132,7 @@ function App({ d }: { d: Data }) {
     window.scrollTo(0, 0);
   }
   const exercise = (e: string) => d.exercises.find((x) => x.id === e)!;
-  const offset = d.campaign === "forge" ? 7 : 0;
+  const offset = d.campaign === "cable" ? 14 : d.campaign === "forge" ? 7 : 0;
   const routine = d.routines[offset + selected];
   const template = d.routineExercises.filter((i) => i.routine === routine.id);
   const enabled = (x: Entry) =>
@@ -129,10 +145,11 @@ function App({ d }: { d: Data }) {
         aria-label="Select campaign"
         value={d.campaign}
         onChange={(ev) => {
-          d.campaign = ev.target.value === "forge" ? "forge" : "original";
+          d.campaign = ev.target.value as Data["campaign"];
           save();
         }}
       >
+        <option value="cable">The Functional Forge · HOIST HD1900</option>
         <option value="forge">The Functional Forge</option>
         <option value="original">Original campaign</option>
       </select>
@@ -434,6 +451,21 @@ function App({ d }: { d: Data }) {
         )}
         {editable && (
           <div className="actions">
+            {[-1, 1].map((delta) => (
+              <button
+                key={delta}
+                disabled={!template[n + delta]}
+                onClick={() => {
+                  const rows = d.routineExercises,
+                    a = rows.indexOf(i as (typeof rows)[number]),
+                    b = rows.indexOf(template[n + delta]);
+                  [rows[a], rows[b]] = [rows[b], rows[a]];
+                  save();
+                }}
+              >
+                {delta === 1 ? "Move down" : "Move up"}
+              </button>
+            ))}
             {picker((v) => {
               i.exercise = v;
               delete i.seconds;
@@ -483,6 +515,17 @@ function App({ d }: { d: Data }) {
           <Dumbbell /> {plan.length} exercises
         </p>
       )}
+      {!active && d.campaign === "forge" && d.gym === "bartolo" && (
+        <button
+          onClick={() => {
+            d.campaign = "cable";
+            save();
+          }}
+        >
+          Switch to HOIST cable week
+        </button>
+      )}
+      {d.campaign === "cable" && <small>Functional Forge · HOIST HD1900</small>}
       {(active || !routine.rest) && (
         <button className="gold" onClick={start}>
           <Play fill="currentColor" />
@@ -547,7 +590,7 @@ function App({ d }: { d: Data }) {
         (edit ? template : plan).map((i, n) =>
           item(i, n, edit ? "edit" : "view"),
         )}
-      {offset === 7 && !routine.rest && (
+      {offset >= 7 && !routine.rest && (
         <p>
           {selected === 3
             ? "Easy recovery · Use shorter holds, incline push-ups or rest."
@@ -639,7 +682,7 @@ function App({ d }: { d: Data }) {
               );
             })}
           </nav>
-          <small>v0.1.4</small>
+          <small>v0.1.5</small>
         </div>
       </header>
       <main>
@@ -815,6 +858,15 @@ function App({ d }: { d: Data }) {
                             ? "Legacy · unspecified"
                             : modes[l.mode]}{" "}
                           ·{" "}
+                          {l.values.attachment && (
+                            <>
+                              {attachments[l.values.attachment]} ·{" "}
+                              {l.values.pulley} {l.values.position} ·{" "}
+                              {l.values.cables} cables ·{" "}
+                              {l.values["stack selection"]} {l.values.unit}{" "}
+                              ·{" "}
+                            </>
+                          )}
                           {r.performance
                             ? r.performance.amount +
                               " " +
@@ -824,7 +876,7 @@ function App({ d }: { d: Data }) {
                             : round(r.selection ?? r.weight * pounds)}{" "}
                           {r.performance
                             ? ""
-                            : l.mode === 4
+                            : l.mode === 4 && !r.verified
                               ? "selection"
                               : "lb"}
                         </p>

@@ -661,7 +661,7 @@ test("equipment corrections, six offline ball guides and both substitution scope
     .evaluateAll((els) =>
       els.forEach((el) => ((el as HTMLDetailsElement).open = true)),
     );
-  await expect(p.locator("svg[data-pose]")).toHaveCount(56);
+  await expect(p.locator("svg[data-pose]")).toHaveCount(86);
   for (const id of [
     "ballcarry",
     "ballfront",
@@ -704,4 +704,241 @@ test("bodyweight preview migration preserves edited leg press and earlier workou
     false,
   );
   expect(validate(upgraded)).toEqual(upgraded);
+});
+
+import { cables, attachments, gear, profiles, conversion } from "./cable";
+import { available } from "./catalog";
+async function cableDay(p: Page, day: string) {
+  await p.goto("/");
+  await click(p, day);
+  await click(p, "Switch to HOIST cable week");
+  await click(p, "Start workout");
+  await p.locator("article.page").waitFor();
+}
+test("HD1900 inventory, 24 placard guides, 12 functional alternatives and offline artwork", async ({
+  page: p,
+  context,
+}) => {
+  await cableDay(p, "Tuesday");
+  const d = validate(await snapshot(p));
+  expect(d.equipment.filter((g) => g.name.includes("HD1900"))).toHaveLength(1);
+  expect(Object.keys(attachments)).toHaveLength(6);
+  for (const id of Object.keys(attachments))
+    expect(gear(d, id)?.gyms).toContain("bartolo");
+  const placard =
+    "frontdel lateral clat cext upright cablecurl bent triceps cpress rear cshoulder fly glutekick hack donkey toe ccurl cdead abduct adduct turn morning clunge bend".split(
+      " ",
+    );
+  expect(Object.keys(cables).slice(0, 24)).toEqual(placard);
+  expect(Object.keys(cables)).toHaveLength(36);
+  for (const [id, c] of Object.entries(cables)) {
+    expect(d.exercises.filter((e) => e.id === id)).toHaveLength(1);
+    expect(available(d, c.exercise)).toBeTruthy();
+    expect(illustrated).toContain(id);
+    expect(c.attachments.every((x) => !!attachments[x])).toBeTruthy();
+  }
+  expect(d.routineExercises.some((i) => i.exercise === "legpress")).toBeFalsy();
+  gear(d, "ankle")!.unverified = true;
+  gear(d, "rope")!.disabled = true;
+  expect(available(d, cables.triceps.exercise)).toBeTruthy();
+  expect(available(d, cables.ccurl.exercise)).toBeFalsy();
+  gear(d, "bars")!.disabled = true;
+  expect(available(d, cables.triceps.exercise)).toBeFalsy();
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await context.setOffline(true);
+  await reopen(p, d);
+  await click(p, "Substitute");
+  await expect(field(p, "Substitute exercise")).not.toContainText(
+    "Standing cable leg curl",
+  );
+  await expect(field(p, "Substitute exercise")).not.toContainText(
+    "Rope triceps pushdown",
+  );
+  await click(p, "Settings");
+  await p
+    .locator("details.guide")
+    .evaluateAll((els) =>
+      els.forEach((el) => ((el as HTMLDetailsElement).open = true)),
+    );
+  await expect(p.locator("svg[data-pose]")).toHaveCount(86);
+  const colors = await p
+    .locator("svg[data-pose]")
+    .evaluateAll((els) =>
+      els
+        .filter(
+          (el) =>
+            el.querySelector('[fill="#ef4a43"]') &&
+            el.querySelector('[fill="#f99a45"]'),
+        )
+        .map((el) => el.getAttribute("data-pose")),
+    );
+  expect(colors).toEqual(expect.arrayContaining(Object.keys(cables)));
+});
+test("HD1900 unilateral row, optional setup memory, offline stack and independent records", async ({
+  page: p,
+  context,
+}) => {
+  await p.setViewportSize({ width: 320, height: 740 });
+  await cableDay(p, "Monday");
+  await jump(p, "Standing single-arm cable row");
+  await p.locator(".cable-setup summary").click();
+  await field(p, "Position number").fill("13");
+  await field(p, "Setup notes").fill("Split stance");
+  await field(p, "Stack units").selectOption("lb");
+  await field(p, "stack selection").fill("16");
+  await field(p, "left reps").fill("14");
+  await field(p, "right reps").fill("13");
+  expect(await p.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(
+    320,
+  );
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await context.setOffline(true);
+  await p.reload();
+  await expect(field(p, "stack selection")).toHaveValue("16");
+  await click(p, "Log set");
+  await click(p, "Skip rest");
+  await expect(p.locator(".exercise-top")).toContainText("1 of 2");
+  await expect(field(p, "stack selection")).toHaveValue("16");
+  await p.locator(".cable-setup summary").click();
+  await expect(field(p, "Position number")).toHaveValue("13");
+  await expect(field(p, "Setup notes")).toHaveValue("Split stance");
+  await field(p, "Cable count").selectOption("2");
+  await expect(field(p, "stack selection")).toHaveValue("");
+  await field(p, "stack selection").fill("12");
+  await click(p, "Log set");
+  await click(p, "Skip rest");
+  await expect(p.locator(".exercise-top")).toContainText("Cable biceps curl");
+  p.once("dialog", (dialog) => dialog.accept());
+  await click(p, "Finish");
+  await click(p, "Home");
+  const d = validate(await snapshot(p));
+  expect(d.sets.map(external)).toEqual([null, null]);
+  expect(d.records.filter((r) => r.selection).map((r) => r.selection)).toEqual([
+    16, 12,
+  ]);
+  expect(d.records.filter((r) => r.performance)).toHaveLength(4);
+  expect(validate(JSON.parse(JSON.stringify(d)))).toEqual(d);
+  await click(p, "Monday");
+  await click(p, "Start workout");
+  await jump(p, "Standing single-arm cable row");
+  await expect(field(p, "stack selection")).toHaveValue("12");
+  await expect(field(p, "right reps")).toHaveValue("13");
+});
+test("HD1900 mixed rounds count both sides of timed holds and rows", async ({
+  page: p,
+}) => {
+  await cableDay(p, "Saturday");
+  const d = await snapshot(p),
+    s = d.sessions[0];
+  expect(s.items[0].exercise).toBe("0");
+  expect(s.items.filter((i) => i.exercise === "onerow")).toHaveLength(2);
+  s.items = s.items.filter((i) => ["onerow", "pallof"].includes(i.exercise));
+  for (const i of s.items)
+    if (i.exercise === "pallof") {
+      i.exercise = "anti";
+      i.duration = "15";
+    }
+  s.cursor = s.items[0].id;
+  d.auto = false;
+  await reopen(p, d);
+  for (let round = 0; round < 2; round++) {
+    await field(p, "stack selection").fill("4");
+    await click(p, "Log set");
+    await expect(field(p, "Side")).toHaveValue("Left");
+    await field(p, "stack selection").fill("4");
+    await click(p, "Log effort");
+    await expect(field(p, "Side")).toHaveValue("Right");
+    expect((await snapshot(p)).sessions[0].circuit?.completed).toBe(round);
+    await p.reload();
+    await click(p, "Log effort");
+  }
+  await expect(p.getByText("Workout Summary")).toBeVisible();
+  const after = validate(await snapshot(p));
+  expect(after.sessions[0].circuit?.completed).toBe(2);
+  expect(after.sets).toHaveLength(6);
+});
+test("HD1900 selection never implies conversion or a shared configuration", () => {
+  const v = { cables: "1", unit: "index", "stack selection": "3" };
+  expect(conversion("dual", v)).toBeUndefined();
+  profiles.push({
+    machine: "fixture",
+    cables: "1",
+    unit: "index",
+    verified: true,
+    source: "test only",
+    table: { "3": 11 },
+  });
+  try {
+    expect(conversion("fixture", v)?.lb).toBe(11);
+    expect(conversion("fixture", { ...v, cables: "2" })).toBeUndefined();
+    expect(conversion("dual", v)).toBeUndefined();
+  } finally {
+    profiles.pop();
+  }
+});
+test("HD1900 changes between machines clear loads and create separate records", async ({
+  page: p,
+}) => {
+  await cableDay(p, "Monday");
+  await jump(p, "Cable biceps curl");
+  await field(p, "stack selection").fill("6");
+  await click(p, "Log set");
+  await click(p, "Skip rest");
+  await p.locator(".cable-setup summary").click();
+  await field(p, "Machine").selectOption("fray");
+  await expect(field(p, "stack selection")).toHaveValue("");
+  await field(p, "stack selection").fill("3");
+  await click(p, "Log set");
+  await click(p, "Skip rest");
+  p.once("dialog", (d) => d.accept());
+  await click(p, "Finish");
+  await click(p, "Home");
+  const d = validate(await snapshot(p));
+  expect(d.sets.map((l) => l.gear)).toEqual(["dual", "fray"]);
+  expect(d.records.filter((r) => r.selection).map((r) => r.selection)).toEqual([
+    6, 3,
+  ]);
+  expect(d.sets.every((l) => external(l) === null)).toBeTruthy();
+  const forged = structuredClone(d);
+  forged.sets[0].actual = { lb: 77, source: "unverified" };
+  expect(() => validate(forged)).toThrow();
+});
+test("HD1900 v0.1.4 upgrade preserves custom plan, legacy active session and machine ID", async ({
+  page: p,
+}) => {
+  await begin(p);
+  await jump(p, "Seated cable row");
+  await field(p, "stack selection").fill("4");
+  const d = await snapshot(p);
+  d.version = "0.1.4";
+  d.routines = d.routines.slice(0, 14);
+  d.routineExercises = d.routineExercises.filter(
+    (i) => !i.routine.startsWith("forge-hd-"),
+  );
+  d.routineExercises[0].target = "custom";
+  d.equipment = d.equipment.filter(
+    (g) => !["ankle", "longbar", "vbar"].includes(g.id),
+  );
+  d.exercises = d.exercises.filter(
+    (e) =>
+      !cables[e.id] ||
+      [
+        "lateral",
+        "fly",
+        "cablecurl",
+        "triceps",
+        "face",
+        "pallof",
+        "chop",
+      ].includes(e.id),
+  );
+  gear(d, "dual")!.name = "Dual adjustable cable station";
+  const result = validate(d);
+  expect(result.sessions).toEqual(d.sessions);
+  expect(result.routines.slice(0, 14)).toEqual(d.routines);
+  expect(result.routineExercises.slice(0, d.routineExercises.length)).toEqual(
+    d.routineExercises,
+  );
+  expect(gear(result, "dual")?.name).toBe("HOIST HD1900");
+  expect(validate(result)).toEqual(result);
 });

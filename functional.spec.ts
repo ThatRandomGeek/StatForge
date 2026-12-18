@@ -246,7 +246,7 @@ test("v0.1.1 backup keeps records, custom settings and original plan", async ({
   ])
     expect(migrated[k]).toEqual(d[k]);
   expect(migrated.routines[0].name).toBe("Saved Sunday");
-  expect(migrated.routines).toHaveLength(14);
+  expect(migrated.routines).toHaveLength(21);
 });
 test("work intervals and a unilateral carry preserve units and IDs", async ({
   page: p,
@@ -343,7 +343,7 @@ test("single dumbbell, paired press and stack selections are separate in history
   await expect(p.getByText("35 reps · 800 lb lifted")).toBeVisible();
   const d: Data = JSON.parse(await download(p));
   expect(d.records.find((r) => r.exercise === "fly")?.selection).toBe(7);
-  expect(new Set(d.records.map((r) => r.scope)).size).toBe(3);
+  expect(new Set(d.records.map((r) => r.scope)).size).toBe(4);
   await restore(p, d);
   await expect(p.getByText("Backup preview")).toBeVisible();
 });

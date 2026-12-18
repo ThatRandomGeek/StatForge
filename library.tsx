@@ -1,3 +1,4 @@
+import { cables } from "./cable";
 import { Illustration, starting } from "./illustration";
 import { Photo, Guidance, Disclosure } from "./gym";
 import { categories, modes, methods } from "./catalog";
@@ -358,7 +359,9 @@ export function Library({ d, save }: Props) {
               .toLowerCase()
               .includes(q.toLowerCase()) &&
             (!muscle || [g.primary, g.secondary].includes(muscle)) &&
-            (!gear || gear === e.gear) &&
+            (!gear ||
+              gear === e.gear ||
+              (!!cables[e.id] && gear === (d.gearAliases.dual ?? "dual"))) &&
             (!type || type === String(e.type))
           );
         })
