@@ -1,6 +1,19 @@
+import {
+  conversion,
+  installCable,
+  cables,
+  setupKeys,
+  cableBests,
+} from "./cable";
+import { installBody, plank, lateralHold, bodyBest } from "./bodyweight";
 import { prepare } from "./completion";
-import { upgradeGym } from "./catalog";
-import { install, tracking } from "./catalog";
+import {
+  finalizeForge,
+  upgradeGym,
+  install,
+  tracking,
+  isBall,
+} from "./catalog";
 import { z } from "zod";
 const key = z.string().min(1),
   text = z.string(),
@@ -19,6 +32,10 @@ const image = text
   .regex(/^data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/=]+$/)
   .optional();
 const item = z.object({
+  sourceId: key.optional(),
+  routine: key.optional(),
+  seconds: z.boolean().optional(),
+  sideTargets: z.object({ left: num.int(), right: num.int() }).optional(),
   perSide: z.boolean().optional(),
   replaced: key.optional(),
   substituteOf: key.optional(),
@@ -43,6 +60,7 @@ const log = z.object({
   session: key,
   item: key,
   exercise: key,
+  actual: z.object({ lb: num, source: key }).optional(),
   values,
   gear: key.optional(),
   gym: key.optional(),
@@ -74,12 +92,15 @@ const exercise = z.object({
   pair: z.boolean().optional(),
 });
 const schema = z.object({
-  version: z.enum(["0.1.0", "0.1.1", "0.1.2", "0.1.3"]).default("0.1.1"),
+  forgeRevision: z.literal(1).optional(),
+  version: z
+    .enum(["0.1.0", "0.1.1", "0.1.2", "0.1.3", "0.1.4", "0.1.5"])
+    .default("0.1.1"),
   increment: z.number().positive().default(5),
   auto: z.boolean().default(true),
   buzz: z.boolean().default(false),
   seconds: num,
-  campaign: z.enum(["forge", "original"]).default("forge"),
+  campaign: z.enum(["forge", "original", "cable"]).default("forge"),
   gym: key.default("bartolo"),
   gyms: z.array(z.object({ id: key, name: key })).default([]),
   gearAliases: z.record(key, key).default({}),
@@ -162,6 +183,14 @@ const schema = z.object({
       log: key,
       weight: num,
       scope: key.optional(),
+      performance: z
+        .object({
+          amount: num.positive(),
+          unit: z.enum(["s", "reps"]),
+          side: text.optional(),
+        })
+        .optional(),
+      verified: z.boolean().optional(),
       selection: num.optional(),
     }),
   ),
@@ -180,14 +209,21 @@ export function weight(v: Log["values"]) {
 }
 export function migrate(raw: unknown): Data {
   const d = schema.parse(raw);
+  const previous = !["0.1.4", "0.1.5"].includes(d.version);
   if (["0.1.0", "0.1.1"].includes(d.version) && d.routines.length !== 7)
     throw Error("Unexpected campaign count");
-  if (d.version !== "0.1.3") {
+  if (d.version !== "0.1.3" && previous) {
     install(d);
     upgradeGym(d);
     d.version = "0.1.3";
   }
-  if (d.routines.length !== 14) throw Error("Incomplete campaigns");
+  if (previous) {
+    installBody(d);
+    d.version = "0.1.4";
+  }
+  if (previous || !d.forgeRevision) finalizeForge(d);
+  if (d.version !== "0.1.5") installCable(d);
+  if (d.routines.length !== 21) throw Error("Incomplete campaigns");
   for (const s of d.sessions)
     for (const i of s.items) {
       const draft = i.draft;
@@ -259,6 +295,8 @@ export function validate(raw: unknown) {
   function checkValues(exercise: Exercise, v: Log["values"]) {
     const fields = [
       ...fieldsFor(exercise),
+      ...(plank(exercise.id) ? ["duration sec", "side"] : []),
+      ...(cables[exercise.id] ? setupKeys.concat("station") : []),
       ...extraFields,
       "stack selection",
       "lb",
@@ -270,6 +308,20 @@ export function validate(raw: unknown) {
         keys.every((k) => fields.includes(k)),
     );
     for (const [k, n] of Object.entries(v)) {
+      if (k === "station") {
+        check(gear.has(n));
+        continue;
+      }
+      if (setupKeys.includes(k)) {
+        if (k === "attachment")
+          check(cables[exercise.id]?.attachments.includes(n));
+        if (k === "position") check(!n || /^[0-9]+$/.test(n));
+        if (k === "pulley")
+          check(["Low", "Mid-height", "High", "Custom"].includes(n));
+        if (k === "unit") check(["lb", "kg", "index"].includes(n));
+        if (k === "cables") check(["1", "2"].includes(n));
+        continue;
+      }
       if (k === "notes") continue;
       if (k === "side") {
         check(["Left", "Right", ""].includes(n));
@@ -299,7 +351,8 @@ export function validate(raw: unknown) {
       check(
         l.method === tracking(e) &&
           l.mode !== undefined &&
-          l.gear === e.gear &&
+          (l.gear === e.gear ||
+            (!!cables[e.id] && l.gear === (d.gearAliases.dual ?? "dual"))) &&
           !!l.gym,
       );
       check((l.method === 8) === !!l.interval);
@@ -310,12 +363,38 @@ export function validate(raw: unknown) {
     check(!l.round || ref?.s.circuit?.roundIds?.includes(l.round));
     const v = l.values;
     checkValues(e, v);
+    if (l.actual) {
+      const verified = conversion(l.gear ?? "", v);
+      check(
+        l.mode === 4 &&
+          verified?.source === l.actual.source &&
+          verified.lb === l.actual.lb,
+      );
+    }
+    if (v.attachment)
+      check(
+        v.station === l.gear &&
+          !!v.cables &&
+          !!v.unit &&
+          !!v.pulley &&
+          l.mode === 4,
+      );
+    if (ref?.i.seconds) {
+      check(
+        plank(e.id) &&
+          +v["duration sec"] > 0 &&
+          (!lateralHold(e.id) || !!v.side),
+      );
+      continue;
+    }
     if (l.method !== undefined && [1, 2, 3, 8].includes(l.method)) {
       for (const k of requiredFields(e))
         check(
           k === "side"
             ? !!v[k]
-            : !!v[k] &&
+            : k === "lb" && l.mode === 4
+              ? !!v["stack selection"]
+              : !!v[k] &&
                 (+v[k] > 0 ||
                   ["added plates lb", "lb per implement", "lb"].includes(k)),
         );
@@ -331,8 +410,33 @@ export function validate(raw: unknown) {
       check(+v[k] > 0 && (k === "min" || Number.isInteger(+v[k])));
   }
   const sets = unique(d.sets);
-  check(new Set(d.records.map((r) => r.log)).size === d.records.length);
-  for (const r of d.records) check(sets.get(r.log)?.exercise === r.exercise);
+  check(
+    new Set(
+      d.records.map((r) =>
+        JSON.stringify([
+          r.log,
+          r.verified,
+          r.performance?.unit,
+          r.performance?.side,
+        ]),
+      ),
+    ).size === d.records.length,
+  );
+  for (const r of d.records) {
+    const l = sets.get(r.log);
+    check(l?.exercise === r.exercise);
+    if (r.verified) check(!!l?.actual && r.weight === l.actual.lb / pounds);
+    if (r.performance && l) {
+      const perf =
+        bodyBest(l) ??
+        cableBests(l).find((p) => p.side === r.performance?.side);
+      check(
+        perf?.amount === r.performance.amount &&
+          perf.unit === r.performance.unit &&
+          perf.side === r.performance.side,
+      );
+    }
+  }
   return d;
 }
 
@@ -340,6 +444,7 @@ export const extraFields = ["RIR", "RPE", "notes", "technique", "rest sec"];
 export function requiredFields(e: Exercise) {
   return fieldsFor(e).filter(
     (k) =>
+      !(isBall(e.id) && k.includes("lb")) &&
       ![
         "empty sled lb",
         "km/h",
@@ -351,7 +456,10 @@ export function requiredFields(e: Exercise) {
       ].includes(k),
   );
 }
-export function fieldsFor(e: Exercise) {
+export function fieldsFor(e: Exercise, i?: Entry) {
+  if (e.id === "anti") return ["duration sec", "side", "lb", "rest sec"];
+  if (i?.seconds && plank(e.id))
+    return lateralHold(e.id) ? ["duration sec", "side"] : ["duration sec"];
   const method = tracking(e);
   if (method === 8) return ["work sec", "recovery sec", "cycles"];
   if (method >= 1 && method <= 3) {

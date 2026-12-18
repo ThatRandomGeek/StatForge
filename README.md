@@ -1,14 +1,26 @@
-# StatForge v0.1.3
+# StatForge v0.1.5
 
 A mobile-first personal workout tracker built with React, Vite and TypeScript. The campaign follows the device's local Sunday–Saturday week.
+
+[HOIST cable week and illustrated setup guide](docs/v015/README.md)
+
+Use **Switch to HOIST cable week** on Home to try the new plan. Existing campaign selections are preserved. Keep this site on the same origin and reopen online to receive service worker updates. Never clear site storage to update.
+
+[Release notes and iPhone acceptance checklist](CHANGELOG.md)
+
+## Bodyweight training
+
+[Weekly schedule, exercise illustrations and progression](docs/v014/README.md)
+
+The Functional Forge now includes push-ups, sit-ups and planks. Log each side plank separately. Use the work timer or enter seconds directly. Bodyweight repetitions and timed records are separate from lifting volume.
 
 ## Start training
 
 **The Functional Forge** is the default six-day campaign. Open Campaign to select the original week, change targets, add or substitute movements, or mark Wednesday as optional rest. Thursday is scheduled recovery. Aim for about an hour, moderate loads, controlled repetitions and 3–4 reps in reserve. Take extra breaks or finish early. Suggestions require a controlled set at the top of the rep range with at least three reps left. No resistance is increased automatically.
 
-Settings → Gym profile manages Bartolo Forte and additional gyms. Assign and verify equipment before use. Disabled items are excluded from future sessions. Cable ropes are separate from sled attachments. Use a locked, stable aerobic step only for controlled bodyweight step-ups. Medicine balls, sled pulls, backward drags and slams are excluded from the default schedule. Slams need a suitable ball and gym permission. Add your own images via the equipment or exercise editor. PNG, WebP and JPEG files up to 16 MB are resized to at most 960 px and stored locally as JPEG. Replace or remove them there. Backups include images.
+Settings → Gym profile manages Bartolo Forte and additional gyms. Assign and verify equipment before use. Disabled items are excluded from future sessions. Cable ropes are separate from sled attachments. Use a locked, stable aerobic step only for controlled bodyweight step-ups. Medicine balls are confirmed. Leave unknown weights blank. The leg press is unverified. Sled pulls, backward drags and slams are excluded from the default schedule. Slams need a suitable ball and gym permission. Add your own images via the equipment or exercise editor. PNG, WebP and JPEG files up to 16 MB are resized to at most 960 px and stored locally as JPEG. Replace or remove them there. Backups include images.
 
-Train copies the plan and shows one exercise at a time. Tap the diagram for setup, muscles, safety and alternatives. Check the selected resistance mode before logging. After each log, check the count at the top. The last required effort turns the page and the final exercise opens review. Use Overview to visit another exercise, Previous to correct a set, and Add Extra Set only if you want more work. Substitution keeps earlier logs. Finish lists unfinished work and lets you end early. [View the mobile walkthrough](docs/v013/README.md).
+Train copies the plan and shows one exercise at a time. Tap the diagram for setup, muscles, safety and alternatives. Check the selected resistance mode before logging. After each log, check the count at the top. The last required effort turns the page and the final exercise opens review. Use Overview to visit another exercise, Previous to correct a set, and Add Extra Set only if you want more work. Substitution keeps earlier logs and replaces remaining work today. Select **Also update future workouts in this routine** to change a linked campaign entry too. Older sessions and ad hoc exercises support today-only changes. Finish lists unfinished work and lets you end early. [View the mobile walkthrough](docs/v013/README.md).
 
 A paired dumbbell press counts two implements, the overhead triceps extension one. Machine selections and assistance stay out of known-load volume. Plate-only volume uses added plates and excludes unknown base resistance. Personal records are grouped by gym, exercise, equipment, resistance method and implement count. Historic logs retain the original source values. Use History to review the summary, notes or set corrections.
 
@@ -34,6 +46,6 @@ The app upgrades the existing IndexedDB state in place, retaining IDs, kilogram 
 
 Use one tab at a time. Clearing browser data, eviction or switching origins can make local history unavailable. Before an upgrade or restore, use **Settings → Export JSON**. The versioned backup includes notes, measurements, drafts and images. Keep it private. CSV is for completed workout analysis.
 
-**Restore JSON backup** accepts the original unversioned v0.1.0 export and v0.1.1, v0.1.2 or v0.1.3 JSON. Check the record counts before confirming. Restore replaces the entire local snapshot in one IndexedDB transaction and reloads the app. Invalid references, duplicate IDs and unsupported versions are rejected. Repeated restores replace the same data without appending copies.
+**Restore JSON backup** accepts the original unversioned v0.1.0 export and v0.1.1, v0.1.2, v0.1.3, v0.1.4 or v0.1.5 JSON. Check the record counts before confirming. Restore replaces the entire local snapshot in one IndexedDB transaction and reloads the app. Invalid references, duplicate IDs and unsupported versions are rejected. Repeated restores replace the same data without appending copies.
 
 The free Netlify configuration is unchanged. SF-BUG-001 reserves space for detected external fixed Netlify badges and iPhone safe areas. Verify the real branding overlay and physical phone behavior on an approved preview.

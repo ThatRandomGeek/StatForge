@@ -10,7 +10,8 @@ function totals(d: Data, sessions: Session[]) {
   const ids = new Set(sessions.map((s) => s.id));
   const sets = d.sets.filter((l) => ids.has(l.session)),
     cardio = d.cardio.filter((l) => ids.has(l.session));
-  let reps = 0,
+  let bodyReps = 0,
+    reps = 0,
     volume = 0,
     min = 0,
     km = 0;
@@ -21,6 +22,7 @@ function totals(d: Data, sessions: Session[]) {
         Number(v["left reps"] || 0) +
         Number(v["right reps"] || 0);
     reps += n;
+    if (l.mode === 5) bodyReps += n;
     volume += n * (external(l) ?? 0);
   }
   for (const { values: v } of cardio) {
@@ -30,6 +32,7 @@ function totals(d: Data, sessions: Session[]) {
   return {
     uncertain: sets.some((l) => external(l) === null || l.mode === 3),
     reps,
+    bodyReps,
     volume: round(volume),
     min: round(min),
     km: round(km),
@@ -80,6 +83,7 @@ export function Summary({
       <p>
         {t.reps} reps · {t.volume} lb lifted
       </p>
+      {t.bodyReps > 0 && <p>Bodyweight · {t.bodyReps} reps</p>}
       {t.uncertain && (
         <p>
           Known load only · machine selections, assistance, unknown bases and
@@ -92,14 +96,22 @@ export function Summary({
       <p>
         Personal records ·{" "}
         {t.records
-          .map(
-            (r) =>
-              name(r.exercise) +
-              " " +
-              round(r.selection ?? r.weight * pounds) +
-              (d.sets.find((l) => l.id === r.log)?.mode === 4
-                ? " stack selection"
-                : " lb"),
+          .map((r) =>
+            r.performance
+              ? [
+                  name(r.exercise),
+                  r.performance.side,
+                  r.performance.amount,
+                  r.performance.unit,
+                ]
+                  .filter(Boolean)
+                  .join(" ")
+              : name(r.exercise) +
+                " " +
+                round(r.selection ?? r.weight * pounds) +
+                (!r.verified && d.sets.find((l) => l.id === r.log)?.mode === 4
+                  ? " stack selection"
+                  : " lb"),
           )
           .join(", ") || "None"}
       </p>
@@ -155,7 +167,7 @@ export function Character({ d, save }: Props) {
       <FunctionalStats d={d} sessions={done} />
       <p>
         <b>Strength</b>
-        {t.sets} sets · {t.volume} lb lifted
+        {t.sets} sets · {t.volume} lb lifted · {t.bodyReps} bodyweight reps
       </p>
       <p>
         <b>Endurance</b>

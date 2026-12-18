@@ -85,14 +85,14 @@ test("survey, conditional availability, optional rest and selectable legacy camp
   const d: Data = JSON.parse(await download(p));
   expect(d.sessions).toHaveLength(0);
   expect(d.gyms[0].name).toBe("Bartolo Forte");
-  expect(d.equipment.find((g) => g.id === "ball")?.unverified).toBe(true);
+  expect(d.equipment.find((g) => g.id === "ball")?.unverified).toBe(false);
   for (const id of ["second", "belt", "step", "shrug"])
     expect(d.equipment.find((g) => g.id === id)?.available).toBe(true);
   expect(d.equipment.find((g) => g.id === "neck")?.excluded).toBe(true);
   expect(d.routineExercises.some((i) => i.exercise === "stepup")).toBe(true);
   for (const key of ["strap", "kb", "battle", "box"])
     expect(d.equipment.find((g) => g.id === key)?.gyms).toEqual([]);
-  for (const key of ["pull", "drag", "ballcarry", "ballsquat", "slam"]) {
+  for (const key of ["pull", "drag", "legpress", "ballsquat", "slam"]) {
     expect(d.exercises.some((e) => e.id === key)).toBeTruthy();
     expect(d.routineExercises.some((i) => i.exercise === key)).toBeFalsy();
   }
@@ -145,7 +145,9 @@ test("circuit, carries, sled, recovery, completion and exports", async ({
   for (const name of [
     "Low step-ups",
     "Pallof press",
-    "Suitcase carry",
+    "Medicine ball bear-hug carry",
+    "Push-up",
+    "Front plank",
     "Recovery interval",
   ])
     await click(card(p, name), "Skip");
@@ -162,7 +164,9 @@ test("circuit, carries, sled, recovery, completion and exports", async ({
     "Farmer’s carry",
     "Low step-ups",
     "Pallof press",
-    "Suitcase carry",
+    "Medicine ball bear-hug carry",
+    "Push-up",
+    "Front plank",
     "Recovery interval",
   ])
     await click(card(p, name), "Skip");
@@ -242,7 +246,7 @@ test("v0.1.1 backup keeps records, custom settings and original plan", async ({
   ])
     expect(migrated[k]).toEqual(d[k]);
   expect(migrated.routines[0].name).toBe("Saved Sunday");
-  expect(migrated.routines).toHaveLength(14);
+  expect(migrated.routines).toHaveLength(21);
 });
 test("work intervals and a unilateral carry preserve units and IDs", async ({
   page: p,
@@ -287,7 +291,7 @@ test("equipment photo can be compressed, replaced and removed offline", async ({
   await click(p, "Settings");
   const ball = p
     .locator("details")
-    .filter({ has: p.getByText("Medicine balls · Unverified") });
+    .filter({ has: p.getByText("Medicine balls · Available") });
   await ball.locator("summary").click();
   await ball.getByLabel(/Local reference/).setInputFiles("public/icon-512.png");
   await expect(ball.locator("img")).toHaveAttribute("src", /^data:image\/jpeg/);
@@ -329,6 +333,8 @@ test("single dumbbell, paired press and stack selections are separate in history
   await field(fly, "reps").fill("15");
   await field(fly, "stack selection").fill("7");
   await click(fly, "Log set");
+  await click(p, "Skip rest");
+  await click(p, "Previous Exercise");
   await click(fly, "Edit set");
   await expect(field(fly, "stack selection")).toHaveValue("7");
   await click(fly, "Save changes");
@@ -337,7 +343,7 @@ test("single dumbbell, paired press and stack selections are separate in history
   await expect(p.getByText("35 reps · 800 lb lifted")).toBeVisible();
   const d: Data = JSON.parse(await download(p));
   expect(d.records.find((r) => r.exercise === "fly")?.selection).toBe(7);
-  expect(new Set(d.records.map((r) => r.scope)).size).toBe(3);
+  expect(new Set(d.records.map((r) => r.scope)).size).toBe(4);
   await restore(p, d);
   await expect(p.getByText("Backup preview")).toBeVisible();
 });

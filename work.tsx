@@ -35,7 +35,9 @@ export function Work({
             type="button"
             onClick={() => {
               pauseWork(i);
-              if (total > 0) onTime(total);
+              // Stop may fall between display ticks or follow a background suspension.
+              const measured = Math.floor(timer.elapsed / 1000);
+              if (measured > 0) onTime(measured);
               delete i.work;
               save();
             }}

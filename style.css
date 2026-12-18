@@ -321,6 +321,7 @@ aside p {
     background: #191b1efc;
     border-top: 1px solid #464039;
     padding-bottom: var(--nav-inset);
+    transform: translateY(var(--nav-shift, 0px));
     padding-left: env(safe-area-inset-left, 0px);
     padding-right: env(safe-area-inset-right, 0px);
     z-index: 5;
@@ -965,7 +966,7 @@ svg.anatomy {
   }
 }
 @media (max-width: 820px) {
-  body.typing:has(.guided) nav {
+  body.typing nav {
     visibility: hidden;
   }
   body.typing .training-head {

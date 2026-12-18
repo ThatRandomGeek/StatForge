@@ -1,4 +1,5 @@
-import type { Data, Exercise } from "./schema";
+import { cables, ready, stations } from "./cable";
+import type { Data, Exercise, Entry } from "./schema";
 export const inventory: Record<string, string> = {
   ez: "EZ curl bar",
   plates: "Weight plates",
@@ -542,6 +543,11 @@ const extra: Record<string, string[]> = {
 };
 export const requirements = (e: Exercise) => [e.gear, ...(extra[e.id] ?? [])];
 export function available(d: Data, e: Exercise) {
+  const c = cables[e.id];
+  if (c)
+    return (
+      stations(d, e).length > 0 && c.attachments.some((id) => ready(d, id))
+    );
   return requirements(e).every(
     (id) =>
       id === "0" ||
@@ -573,6 +579,13 @@ export const tracking = (e: Exercise) =>
   e.method ??
   (e.type >= 3 ? 6 : e.type === 1 ? 5 : resistance(e) === 5 ? 4 : 0);
 export function safety(e: Exercise) {
+  if (cables[e.id])
+    return (
+      (cables[e.id].attachments.includes("ankle")
+        ? "Secure cuff and use a fixed hand support. "
+        : "Lock pulley and clip before lifting. ") +
+      "Test with a light selection. Keep clear of the stack, never release under tension and stop before form changes."
+    );
   if (e.gear === "shrug")
     return "Check the placard, stops and plate retainers. Test the lever path unloaded. Stand clear of the arms and lower under control. No explosive drive.";
 
@@ -581,6 +594,13 @@ export function safety(e: Exercise) {
   if (e.id === "rotate" || e.id === "ballchop")
     return "Use a light ball and a small pain-free range. Move slowly without releasing the ball.";
 
+  if (
+    e.id === "ballmarch" ||
+    e.id === "ballfront" ||
+    e.id === "ballcarry" ||
+    e.id === "ballsquat"
+  )
+    return "Choose a light ball you can control. Keep your view clear, check your footing and set it down before grip or balance fades.";
   if (e.category === "Sled")
     return "Check a clear lane, footing and secure plates. Start unloaded. Pull only with a rated attachment and clear path.";
   if (e.category === "Carry")
@@ -792,4 +812,110 @@ export function upgradeGym(d: Data) {
     )
       i.exercise = "stepup";
   }
+}
+
+// Also runs for snapshots created by the earlier 0.1.4 bodyweight preview.
+export const isBall = (id: string) =>
+  [
+    "ballcarry",
+    "ballfront",
+    "ballmarch",
+    "rotate",
+    "ballchop",
+    "ballsquat",
+  ].includes(id);
+export function finalizeForge(d: Data) {
+  const gear = (id: string) =>
+    d.equipment.find((g) => g.id === (d.gearAliases[id] ?? id));
+  const press = gear("press"),
+    ball = gear("ball");
+  if (press) {
+    press.unverified = true;
+    press.available = false;
+  }
+  if (ball) {
+    ball.unverified = false;
+    ball.available = true;
+    const carry = d.exercises.find((e) => e.id === "ballcarry");
+    if (carry?.name === "Medicine ball carry")
+      carry.name = "Medicine ball bear-hug carry";
+    const additions: Exercise[] = [
+      {
+        id: "ballfront",
+        name: "Medicine ball front carry",
+        gear: ball.id,
+        type: 0,
+        category: "Carry",
+        method: 3,
+        mode: 6,
+        primary: "Core",
+        secondary: "Shoulders",
+        cue: "Support one ball with both palms just in front of your ribs. Keep elbows bent and walk steadily.",
+        mistake: "Locking elbows or leaning back.",
+        alternative: "Medicine ball bear-hug carry",
+      },
+      {
+        id: "ballmarch",
+        name: "Medicine ball march",
+        gear: ball.id,
+        type: 1,
+        category: "Conditioning",
+        method: 1,
+        mode: 6,
+        primary: "Hip flexors",
+        secondary: "Core",
+        cue: "Hold a light ball close to your chest. Slowly alternate knee lifts in place and breathe evenly.",
+        mistake: "Rushing, leaning back or losing balance.",
+        alternative: "Unloaded marching",
+      },
+    ];
+    for (const e of additions)
+      if (!d.exercises.some((x) => x.id === e.id)) d.exercises.push(e);
+  }
+  // Match factory keys and prescriptions, including edits made in the preview.
+  function swap(
+    day: number,
+    key: string,
+    old: string,
+    count: number,
+    target: string,
+    replacement: string,
+    changes: Partial<Entry> = {},
+  ) {
+    const routine = "forge-" + day;
+    const rows = d.routineExercises.filter((i) => i.routine === routine);
+    const i = rows.find((x) => x.id === routine + "-" + key);
+    if (
+      !i ||
+      i.exercise !== old ||
+      i.count !== count ||
+      i.target !== target ||
+      i.load !== undefined ||
+      i.mode !== undefined ||
+      i.distance !== undefined ||
+      i.duration !== (old === "suitcase" ? "20" : undefined) ||
+      !!i.circuit !== (day === 6) ||
+      i.skip ||
+      i.optional ||
+      i.perSide ||
+      rows.some((x) => x !== i && x.exercise === replacement)
+    )
+      return;
+    Object.assign(i, { exercise: replacement }, changes);
+  }
+  swap(2, "legpress", "legpress", 2, "10–15", "belt");
+  swap(3, "pallof", "pallof", 2, "10–15", "rotate", {
+    count: 1,
+    target: "8–10",
+  });
+  swap(3, "bird", "bird", 1, "10", "ballmarch", {
+    target: "easy",
+    duration: "20",
+  });
+  swap(3, "body-15", "15", 2, "8–12", "incline-push", { optional: true });
+  swap(3, "body-situp", "situp", 2, "10–15", "situp", { optional: true });
+  swap(3, "body-12", "12", 2, "20–30", "12", { optional: true });
+  swap(5, "1", "1", 1, "10–15", "jammer");
+  swap(6, "suitcase", "suitcase", 2, "easy", "ballcarry", { count: 1 });
+  d.forgeRevision = 1;
 }

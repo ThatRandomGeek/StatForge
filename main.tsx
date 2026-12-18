@@ -1,5 +1,7 @@
+import { configure, lateralHold } from "./bodyweight";
 import { Guided } from "./guided";
 import { prepare, pauseWork, progress } from "./completion";
+import { attachments, setupKeys } from "./cable";
 import { available, modes, tracking } from "./catalog";
 import { CircuitSettings } from "./circuit";
 import { FunctionalStats } from "./report";
@@ -8,7 +10,7 @@ import { Library } from "./library";
 import { Logger, Rest, useDeadline, rebuildRecords } from "./logging";
 import { Restore, Summary, Character, round } from "./report";
 import { pounds, fieldsFor } from "./schema";
-import "./navigation";
+import { refreshViewport } from "./navigation";
 import { createRoot } from "react-dom/client";
 import { useState } from "react";
 import {
@@ -67,18 +69,35 @@ const elapsed = (s: Session) =>
   s.elapsed + (s.running ? Date.now() - s.running : 0);
 const date = (n: number) => new Date(n).toDateString();
 const details = (l: Log) =>
-  Object.entries(l.values)
-    .filter(([, v]) => v)
-    .map(
-      ([k, v]) =>
-        v +
-        " " +
-        (k === "lb" && l.mode === 4
-          ? "stack selection"
-          : k === "lb per dumbbell" && l.mode === 1
-            ? "lb (one dumbbell)"
-            : k),
-    )
+  [
+    Object.entries(l.values)
+      .filter(([k, v]) => v && !setupKeys.includes(k) && k !== "station")
+      .map(
+        ([k, v]) =>
+          v +
+          " " +
+          (k === "duration sec"
+            ? "sec"
+            : k === "lb" && l.mode === 4
+              ? "stack selection"
+              : k === "lb per dumbbell" && l.mode === 1
+                ? "lb (one dumbbell)"
+                : k),
+      )
+      .join(" · "),
+    l.values.attachment
+      ? [
+          l.values.unit,
+          attachments[l.values.attachment],
+          l.values.pulley,
+          l.values.position,
+          l.values.cables + " cable(s)",
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : "",
+  ]
+    .filter(Boolean)
     .join(" · ");
 const root = createRoot(document.getElementById("root")!);
 async function boot() {
@@ -109,10 +128,11 @@ function App({ d }: { d: Data }) {
   }
   function go(i: number) {
     setPage(i);
+    refreshViewport();
     window.scrollTo(0, 0);
   }
   const exercise = (e: string) => d.exercises.find((x) => x.id === e)!;
-  const offset = d.campaign === "forge" ? 7 : 0;
+  const offset = d.campaign === "cable" ? 14 : d.campaign === "forge" ? 7 : 0;
   const routine = d.routines[offset + selected];
   const template = d.routineExercises.filter((i) => i.routine === routine.id);
   const enabled = (x: Entry) =>
@@ -125,10 +145,11 @@ function App({ d }: { d: Data }) {
         aria-label="Select campaign"
         value={d.campaign}
         onChange={(ev) => {
-          d.campaign = ev.target.value === "forge" ? "forge" : "original";
+          d.campaign = ev.target.value as Data["campaign"];
           save();
         }}
       >
+        <option value="cable">The Functional Forge · HOIST HD1900</option>
         <option value="forge">The Functional Forge</option>
         <option value="original">Original campaign</option>
       </select>
@@ -165,6 +186,7 @@ function App({ d }: { d: Data }) {
             : undefined,
         items: plan.map((i) => ({
           ...i,
+          sourceId: i.id,
           id: id(),
           ...(d.gym !== "bartolo" && i.estimated
             ? { distance: undefined, estimated: false }
@@ -277,7 +299,7 @@ function App({ d }: { d: Data }) {
   function item(i: Entry, n: number, mode: "edit" | "view") {
     const e = exercise(i.exercise),
       Icon = e.type >= 3 ? Footprints : e.type === 1 ? Timer : Dumbbell;
-    const fields = fieldsFor(e);
+    const fields = fieldsFor(e, i);
     const timed = fields[0] === "min";
     const editable = mode === "edit",
       functional = [1, 2, 3, 8].includes(tracking(e));
@@ -333,15 +355,19 @@ function App({ d }: { d: Data }) {
               ? "Skipped"
               : (i.count > 1 || !timed ? i.count + " × " : "") +
                 i.target +
-                (e.id === "side"
-                  ? " min each side"
-                  : timed
-                    ? " min"
-                    : e.type === 2
-                      ? e.category === "Carry" && !i.perSide
-                        ? " combined"
-                        : " / side"
-                      : "")}
+                (i.seconds
+                  ? lateralHold(e.id)
+                    ? " sec each side"
+                    : " sec"
+                  : e.id === "side"
+                    ? " min each side"
+                    : timed
+                      ? " min"
+                      : e.type === 2
+                        ? e.category === "Carry" && !i.perSide
+                          ? " combined"
+                          : " / side"
+                        : "")}
           </span>
         </div>
         {!editable && (i.distance || i.load || i.duration) && (
@@ -401,7 +427,13 @@ function App({ d }: { d: Data }) {
                 />
               </label>
               <label>
-                {timed ? "Minutes" : functional ? "Target" : "Reps"}
+                {i.seconds
+                  ? "Seconds"
+                  : timed
+                    ? "Minutes"
+                    : functional
+                      ? "Target"
+                      : "Reps"}
                 <input
                   value={i.target}
                   onChange={(ev) => {
@@ -419,8 +451,25 @@ function App({ d }: { d: Data }) {
         )}
         {editable && (
           <div className="actions">
+            {[-1, 1].map((delta) => (
+              <button
+                key={delta}
+                disabled={!template[n + delta]}
+                onClick={() => {
+                  const rows = d.routineExercises,
+                    a = rows.indexOf(i as (typeof rows)[number]),
+                    b = rows.indexOf(template[n + delta]);
+                  [rows[a], rows[b]] = [rows[b], rows[a]];
+                  save();
+                }}
+              >
+                {delta === 1 ? "Move down" : "Move up"}
+              </button>
+            ))}
             {picker((v) => {
               i.exercise = v;
+              delete i.seconds;
+              delete i.perSide;
               delete i.duration;
               delete i.load;
               delete i.distance;
@@ -436,6 +485,7 @@ function App({ d }: { d: Data }) {
                   : tracking(exercise(v)) === 0
                     ? "10–15"
                     : "easy";
+              configure(i);
               delete i.draft;
               i.skip = false;
             }, "Replace")}
@@ -465,6 +515,17 @@ function App({ d }: { d: Data }) {
           <Dumbbell /> {plan.length} exercises
         </p>
       )}
+      {!active && d.campaign === "forge" && d.gym === "bartolo" && (
+        <button
+          onClick={() => {
+            d.campaign = "cable";
+            save();
+          }}
+        >
+          Switch to HOIST cable week
+        </button>
+      )}
+      {d.campaign === "cable" && <small>Functional Forge · HOIST HD1900</small>}
       {(active || !routine.rest) && (
         <button className="gold" onClick={start}>
           <Play fill="currentColor" />
@@ -529,10 +590,12 @@ function App({ d }: { d: Data }) {
         (edit ? template : plan).map((i, n) =>
           item(i, n, edit ? "edit" : "view"),
         )}
-      {offset === 7 && !routine.rest && (
+      {offset >= 7 && !routine.rest && (
         <p>
-          Moderate effort · Leave 3–4 reps in reserve. Take extra recovery as
-          needed.
+          {selected === 3
+            ? "Easy recovery · Use shorter holds, incline push-ups or rest."
+            : "Moderate effort ·"}{" "}
+          Leave 3–4 reps in reserve. Take extra recovery as needed.
         </p>
       )}
       {template.length !== plan.length && !routine.rest && (
@@ -545,7 +608,10 @@ function App({ d }: { d: Data }) {
         <>
           {picker(
             (v) =>
-              d.routineExercises.push({ ...entry(v), routine: routine.id }),
+              d.routineExercises.push({
+                ...configure(entry(v)),
+                routine: routine.id,
+              }),
             "+ Add exercise",
           )}
           <button className="gold" onClick={start}>
@@ -616,7 +682,7 @@ function App({ d }: { d: Data }) {
               );
             })}
           </nav>
-          <small>v0.1.3</small>
+          <small>v0.1.5</small>
         </div>
       </header>
       <main>
@@ -706,7 +772,7 @@ function App({ d }: { d: Data }) {
                       save={save}
                       s={s}
                       i={i}
-                      fields={fieldsFor(exercise(i.exercise))}
+                      fields={fieldsFor(exercise(i.exercise), i)}
                       current={logs.filter((l) => l.item === i.id)}
                       details={details}
                     />
@@ -758,8 +824,20 @@ function App({ d }: { d: Data }) {
                       {best && (
                         <>
                           <Trophy />{" "}
-                          {round(best.selection ?? best.weight * pounds)}{" "}
-                          {bestMode === 4 ? "selection" : "lb"}
+                          {best.performance
+                            ? best.performance.amount +
+                              " " +
+                              best.performance.unit +
+                              " " +
+                              (best.performance.side ?? "")
+                            : round(
+                                best.selection ?? best.weight * pounds,
+                              )}{" "}
+                          {best.performance
+                            ? ""
+                            : bestMode === 4
+                              ? "selection"
+                              : "lb"}
                           {logs.find((l) => l.id === best.log)?.mode === 0
                             ? " each"
                             : ""}
@@ -779,8 +857,28 @@ function App({ d }: { d: Data }) {
                           {l.mode === undefined
                             ? "Legacy · unspecified"
                             : modes[l.mode]}{" "}
-                          · {round(r.selection ?? r.weight * pounds)}{" "}
-                          {l.mode === 4 ? "selection" : "lb"}
+                          ·{" "}
+                          {l.values.attachment && (
+                            <>
+                              {attachments[l.values.attachment]} ·{" "}
+                              {l.values.pulley} {l.values.position} ·{" "}
+                              {l.values.cables} cables ·{" "}
+                              {l.values["stack selection"]} {l.values.unit}{" "}
+                              ·{" "}
+                            </>
+                          )}
+                          {r.performance
+                            ? r.performance.amount +
+                              " " +
+                              r.performance.unit +
+                              " " +
+                              (r.performance.side ?? "")
+                            : round(r.selection ?? r.weight * pounds)}{" "}
+                          {r.performance
+                            ? ""
+                            : l.mode === 4 && !r.verified
+                              ? "selection"
+                              : "lb"}
                         </p>
                       );
                     })}

@@ -1,0 +1,40 @@
+# StatForge v0.1.5
+
+Includes the unmerged v0.1.4 changes below. The previous production baseline was v0.1.3. [Cable week, artwork, setup guide and iPhone checklist](docs/v015/README.md).
+
+- SF-ENH-031 and 038 identify the adjustable station as HOIST HD1900 and support all six confirmed attachments, including alternatives.
+- SF-ENH-032 and 036 cover 24 placard movements plus 12 functional exercises. Thirty new local poses bring the total to 86.
+- SF-ENH-033 and 043 add an editable cable week with grouped setups, two comfortable circuit rounds and manual ordering. Existing plans remain selectable.
+- SF-ENH-034, 035, 039 and 040 add optional pulley position, cable count, stack units, setup memory and collapsible instructions. Actual resistance stays unknown until the exact configuration has verified data.
+- SF-ENH-037 and 041 support mixed circuits, side-specific holds and equipment-aware substitutions.
+- SF-ENH-042 distinguishes stack and performance records by comparable configuration. Historical selections are unchanged.
+
+# StatForge v0.1.4
+
+Included in the v0.1.5 production release candidate.
+
+## Changes
+
+- SF-BUG-003. The old clearance calculation could treat the entire gap below a keyboard-lifted badge as occupied. Position changes could also escape resize observation. Navigation now measures only badges near the bottom edge, hides during mobile keyboard entry, and checks fixed positioning again after viewport, focus, workout and lifecycle transitions. This reproduces and addresses a plausible cause in simulation. Physical Safari confirmation is pending.
+- SF-ENH-024. Bartolo Forte’s leg press is unverified. Belt squats replace default leg presses. Previous logs retain their equipment and weight.
+- SF-ENH-025. Confirmed medicine balls support bear-hug and front carries, squats, controlled rotations, woodchops and marching. Weight can be unknown. No throws, wall balls or slams are scheduled.
+- SF-ENH-026. [Weekly plan and illustrations](docs/v014/README.md) cover six adjustable days, including optional Wednesday recovery and two comfortable Saturday rounds. Thursday stays free.
+- SF-ENH-027. Substitutions use available equipment, retain logged work and replace remaining work. Today is the default. Recurring changes require an identifiable source entry. Verify load on the new movement.
+- SF-ENH-028. Guided training shows one movement, effort counts and timers. Review unfinished work before ending early.
+- SF-ENH-029. 56 local SVG exercise guides include the existing 42 and 14 new poses. These schematic guides have no independent anatomical review.
+- SF-ENH-030. Nine bodyweight movements support easier variations, repetition or timed records and separate side requirements. Repetitions add no external lifting volume.
+
+## Upgrade and verification
+
+Export JSON privately before upgrading. [Storage notes](SYNC.md) describe the one-time plan update. Customized entries can retain older choices. Review Campaign before training. No Google Drive or Apple Health connection is enabled.
+
+Lint, TypeScript, Vite production PWA build and 42 Playwright tests passed in Chromium. Coverage includes mobile simulations at 320, 390 and 430 px, 1280 px desktop, offline recovery, historical and active fixture upgrades, exports and restore. No owner database was used.
+
+## Manual iPhone acceptance
+
+- [ ] In Safari and the installed PWA, open and dismiss numeric inputs repeatedly. Rotate, switch tabs, lock and unlock. Check values, timer recovery and all six buttons above the home indicator and live Netlify badge.
+- [ ] Check both seated row sets, two carry efforts, independent sled distance, each side plank and two rounds. Check advancement after rest, undo and early finish.
+- [ ] Test today-only and recurring substitutions. Confirm original sets, future targets and blank incompatible loads.
+- [ ] Reopen offline, expand guides, finish a test workout and check history, records and export. Test restore only on an isolated copy.
+
+After owner approval follow [Netlify deployment instructions](README.md#netlify-deployment-after-approval). Use Node 24, npm ci, npm run build and dist. No branding changes are required.

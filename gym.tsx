@@ -1,3 +1,5 @@
+import { cables, attachments, ready, gear as lookup } from "./cable";
+import { body, lateralHold } from "./bodyweight";
 import { useState } from "react";
 import { id } from "./data";
 import type { Props } from "./library";
@@ -216,9 +218,13 @@ export function Gym({ d, save }: Props) {
   );
 }
 export function Guidance({ d, e }: { d: Props["d"]; e: Exercise }) {
-  const gear = requirements(e).map((x) =>
-    d.equipment.find((g) => g.id === (d.gearAliases[x] ?? x)),
-  );
+  const cable = cables[e.id];
+  const alternate = d.exercises.find((x) => x.name === e.alternative);
+  const gear = (
+    cable
+      ? [...new Set([d.gearAliases.dual ?? "dual", e.gear])]
+      : requirements(e)
+  ).map((x) => d.equipment.find((g) => g.id === (d.gearAliases[x] ?? x)));
   return (
     <>
       <p>
@@ -228,33 +234,67 @@ export function Guidance({ d, e }: { d: Props["d"]; e: Exercise }) {
           ([2, 3].includes(e.method ?? 0) || e.gear === "2"
             ? "Intermediate"
             : "Beginner")}{" "}
-        · {e.type === 2 || e.id === "side" ? "Unilateral" : "Bilateral"}
+        · {e.type === 2 || lateralHold(e.id) ? "Unilateral" : "Bilateral"}
       </p>
       <p>
         {gear.map((g) => g?.name).join(" + ")} · {modes[resistance(e)]}{" "}
         {!available(d, e) && "· Unavailable in active gym"}
       </p>
+      {cable && (
+        <p>
+          {cable.height} · {cable.start}
+          <br />
+          {cable.attachments
+            .map(
+              (id) =>
+                attachments[id] +
+                " · " +
+                (ready(d, id)
+                  ? "Confirmed"
+                  : lookup(d, id)?.unverified
+                    ? "Unverified"
+                    : "Missing"),
+            )
+            .join(" / ")}
+        </p>
+      )}
       {gear.map(
         (g) =>
           g?.image && (
             <img key={g.id} alt={g.name} loading="lazy" src={g.image} />
           ),
       )}
-      <p>Solo · {safety(e)}</p>
-      <p>
-        Alternative ·{" "}
-        {e.id === "1" &&
-        d.exercises.some(
-          (x) => x.id === "jammer" && !x.archived && available(d, x),
-        )
-          ? "Standing bilateral jammer press"
-          : (e.alternative ??
-            (e.type >= 3
-              ? "Comfortable walking"
-              : e.gear === "1"
-                ? "Cable exercise for the same muscle group"
-                : "Bodyweight variation or rest"))}
-      </p>
+      <p>Solo · {body[e.id]?.safety ?? safety(e)}</p>
+      {body[e.id] ? (
+        <>
+          <p>Easier · {body[e.id].easier}</p>
+          <p>Harder · {body[e.id].harder}</p>
+          <p>
+            Keep 3–4 reps in reserve. Add one controlled rep or a few seconds at
+            a time. Try a harder variation only when the upper target feels
+            comfortable.
+          </p>
+        </>
+      ) : (
+        <>
+          <p>
+            Alternative ·{" "}
+            {e.id === "1" &&
+            d.exercises.some(
+              (x) => x.id === "jammer" && !x.archived && available(d, x),
+            )
+              ? "Standing bilateral jammer press"
+              : alternate && (alternate.archived || !available(d, alternate))
+                ? "Choose an available movement in Substitute or rest"
+                : (e.alternative ??
+                  (e.type >= 3
+                    ? "Comfortable walking"
+                    : e.gear === "1"
+                      ? "Cable exercise for the same muscle group"
+                      : "Bodyweight variation or rest"))}
+          </p>
+        </>
+      )}{" "}
     </>
   );
 }

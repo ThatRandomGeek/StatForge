@@ -1,3 +1,4 @@
+import { lateralHold } from "./bodyweight";
 import type { Data, Entry, Log, Session } from "./schema";
 import { tracking } from "./catalog";
 
@@ -5,20 +6,30 @@ export const logsFor = (d: Data, i: Entry) =>
   [...d.sets, ...d.cardio].filter((l) => l.item === i.id);
 export function progress(d: Data, i: Entry, logs: Log[] = logsFor(d, i)) {
   const e = d.exercises.find((e) => e.id === i.exercise)!;
-  const sides = e.category === "Carry" && e.type === 2;
+  const sides =
+    e.id === "anti" ||
+    (e.category === "Carry" && e.type === 2) ||
+    !!(i.seconds && lateralHold(e.id));
   const count = Math.max(1, i.count);
-  const target = sides && i.perSide ? count * 2 : count;
+  const split = i.seconds && lateralHold(e.id) ? i.sideTargets : undefined;
+  const target = split
+    ? split.left + split.right
+    : sides && (i.perSide || i.seconds || e.id === "anti")
+      ? count * 2
+      : count;
   const left = logs.filter((l) => l.values.side === "Left").length;
   const right = logs.filter((l) => l.values.side === "Right").length;
-  const both = sides && target > 1;
+  const both = sides && (target > 1 || !!split);
   // Side-specific work only earns credit toward that side's quota.
   // An odd combined target allows one effort on either side.
   const quota = Math.floor(target / 2);
-  const credited = both
-    ? Math.min(left, quota) +
-      Math.min(right, quota) +
-      (target % 2 && Math.max(left, right) > quota ? 1 : 0)
-    : Math.min(logs.length, target);
+  const credited = split
+    ? Math.min(left, split.left) + Math.min(right, split.right)
+    : both
+      ? Math.min(left, quota) +
+        Math.min(right, quota) +
+        (target % 2 && Math.max(left, right) > quota ? 1 : 0)
+      : Math.min(logs.length, target);
   const enough = credited >= target;
   const status = i.replaced
     ? "Substituted"
@@ -44,7 +55,13 @@ export function progress(d: Data, i: Entry, logs: Log[] = logsFor(d, i)) {
     right,
     both,
     unit,
-    nextSide: left <= right ? "Left" : "Right",
+    nextSide: split
+      ? split.left - left >= split.right - right
+        ? "Left"
+        : "Right"
+      : left <= right
+        ? "Left"
+        : "Right",
   };
 }
 export function recount(d: Data, s: Session) {
@@ -65,6 +82,7 @@ export function addRound(s: Session) {
     ...i,
     id: crypto.randomUUID(),
     round,
+    sideTargets: undefined,
     skip: false,
     draft: undefined,
     work: undefined,
@@ -74,7 +92,11 @@ export function addRound(s: Session) {
 }
 export function order(s: Session) {
   if (!s.circuit) return;
-  s.items.sort((a, b) => (a.round ?? Infinity) - (b.round ?? Infinity));
+  s.items.sort(
+    (a, b) =>
+      (a.round ?? (a.exercise === "0" ? -1 : Infinity)) -
+      (b.round ?? (b.exercise === "0" ? -1 : Infinity)),
+  );
 }
 export function prepare(d: Data, s: Session) {
   if (s.circuit) {

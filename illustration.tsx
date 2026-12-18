@@ -1,3 +1,4 @@
+import { cables as cablesById } from "./cable";
 import type { Exercise } from "./schema";
 import { useId } from "react";
 
@@ -616,10 +617,10 @@ pose(
   "Lie on one side with knees bent and supporting elbow under your shoulder.",
   "floor",
   [
-    [66, 108],
-    [109, 128],
     [60, 181],
     [101, 183],
+    [94, 88],
+    [116, 124],
   ],
   [
     [163, 169],
@@ -725,6 +726,700 @@ pose(
   [98, 65],
 );
 
+const hands: Pair = [
+  [145, 144],
+  [147, 180],
+  [136, 149],
+  [138, 182],
+];
+pose(
+  "15",
+  "Place palms just wider than shoulders. Extend both legs and brace on your toes.",
+  "floor",
+  hands,
+  [
+    [78, 151],
+    [31, 165],
+    [82, 159],
+    [38, 172],
+  ],
+  [120, 143],
+  [174, 129],
+  true,
+);
+pose(
+  "knee-push",
+  "Kneel on padding and walk your hands forward until shoulders, hips and knees align.",
+  "floor",
+  hands,
+  [
+    [86, 170],
+    [42, 143],
+    [91, 180],
+    [51, 155],
+  ],
+  [122, 143],
+  [175, 126],
+  true,
+);
+pose(
+  "incline-push",
+  "Place hands on a fixed, chest-high or lower support. Step back until your body is straight.",
+  "support",
+  [
+    [176, 96],
+    [198, 123],
+    [160, 102],
+    [186, 128],
+  ],
+  [
+    [78, 138],
+    [40, 164],
+    [82, 146],
+    [49, 173],
+  ],
+  [116, 118],
+  [162, 80],
+  true,
+);
+const forearms: Pair = [
+  [167, 174],
+  [206, 176],
+  [159, 182],
+  [197, 183],
+];
+pose(
+  "12",
+  "Lie face down and plant your forearms with elbows under shoulders. Extend the legs.",
+  "floor",
+  forearms,
+  [
+    [66, 153],
+    [21, 168],
+    [69, 160],
+    [25, 174],
+  ],
+  [108, 146],
+  [163, 132],
+  true,
+);
+pose(
+  "knee-plank",
+  "Set elbows under shoulders and rest both knees on a mat.",
+  "floor",
+  forearms,
+  [
+    [66, 170],
+    [24, 145],
+    [71, 180],
+    [29, 157],
+  ],
+  [108, 155],
+  [163, 133],
+  true,
+);
+pose(
+  "side-full",
+  "Lie on one side, elbow beneath the shoulder. Stack or stagger the feet.",
+  "floor",
+  [
+    [61, 181],
+    [101, 183],
+    [94, 88],
+    [116, 124],
+  ],
+  [
+    [162, 154],
+    [207, 170],
+    [161, 166],
+    [206, 179],
+  ],
+  [118, 145],
+  [62, 126],
+);
+const bent: Pair = [
+  [158, 120],
+  [182, 172],
+  [161, 130],
+  [191, 179],
+];
+pose(
+  "situp",
+  "Lie on your back with knees bent and arms reaching forward.",
+  "floor",
+  [
+    [124, 119],
+    [158, 117],
+    [112, 122],
+    [149, 120],
+  ],
+  bent,
+  [122, 173],
+  [90, 124],
+  true,
+);
+pose(
+  "crunch",
+  "Lie on your back with feet flat, chin relaxed and arms reaching toward your knees.",
+  "floor",
+  [
+    [101, 130],
+    [135, 126],
+    [91, 138],
+    [128, 129],
+  ],
+  bent,
+  [125, 173],
+  [71, 153],
+  true,
+);
+
+const hug: Pair = [
+  [82, 89],
+  [101, 76],
+  [158, 89],
+  [139, 76],
+];
+pose(
+  "ballcarry",
+  "Wrap both arms around one light ball. Keep the lane clear and the ball below eye level.",
+  "ball",
+  hug,
+  stride,
+);
+pose(
+  "ballfront",
+  "Hold one ball in both palms, slightly forward of the ribs. Keep elbows soft.",
+  "ball",
+  [
+    [146, 94],
+    [177, 89],
+    [128, 97],
+    [162, 97],
+  ],
+  [
+    [122, 160],
+    [86, 196],
+    [151, 150],
+    [172, 196],
+  ],
+  [113, 118],
+  [117, 58],
+  true,
+);
+pose(
+  "ballsquat",
+  "Stand with feet comfortably apart and a ball close to your chest.",
+  "ball",
+  [
+    [145, 112],
+    [154, 91],
+    [141, 119],
+    [150, 106],
+  ],
+  [
+    [132, 149],
+    [139, 196],
+    [148, 154],
+    [157, 201],
+  ],
+  [92, 151],
+  [118, 94],
+  true,
+);
+pose(
+  "rotate",
+  "Stand with soft knees, one ball near the ribs. Make room to turn your feet.",
+  "ball",
+  [
+    [83, 94],
+    [122, 81],
+    [164, 92],
+    [164, 75],
+  ],
+  [
+    [91, 158],
+    [76, 201],
+    [146, 161],
+    [169, 202],
+  ],
+  [120, 118],
+  [130, 57],
+);
+pose(
+  "ballchop",
+  "Raise a light ball beside one shoulder. Keep both hands on it throughout the diagonal.",
+  "ball",
+  [
+    [86, 85],
+    [123, 109],
+    [175, 82],
+    [163, 111],
+  ],
+  [
+    [90, 158],
+    [72, 201],
+    [148, 160],
+    [165, 202],
+  ],
+  [120, 118],
+  [125, 60],
+);
+pose(
+  "ballmarch",
+  "Stand tall with the ball hugged to the chest. Shift onto one leg and lift the opposite knee only as high as comfortable.",
+  "ball",
+  hug,
+  [
+    [106, 161],
+    [105, 201],
+    [169, 119],
+    [174, 163],
+  ],
+);
+const ballCenters: Record<string, P> = {
+  ballcarry: [120, 76],
+  ballfront: [169, 78],
+  ballsquat: [151, 90],
+  rotate: [143, 75],
+  ballchop: [143, 109],
+  ballmarch: [120, 76],
+};
+function medicineBall([x, y]: P) {
+  return (
+    <g
+      transform={"translate(" + x + " " + y + ")"}
+      stroke="#bfcbd3"
+      strokeWidth="1.5"
+    >
+      <circle r="20" fill="#374859" />
+      <path
+        d="M-17 -10 Q0 3 17 10 M-10 17 Q-1 0 10 -17 M-20 -1 Q-5 2 -3 19 M3 -19 Q6 -2 20 1"
+        fill="none"
+      />
+      <ellipse
+        cx="-6"
+        cy="-10"
+        rx="7"
+        ry="4"
+        fill="#fff"
+        opacity=".16"
+        stroke="none"
+      />
+    </g>
+  );
+}
+
+// Original HD1900 poses. Coordinates follow the movement endpoints, not the manual artwork.
+function hd(
+  id: string,
+  a: Pair,
+  l = feet,
+  h: P = [120, 118],
+  t: P = [120, 57],
+  side = true,
+) {
+  const c = cablesById[id];
+  pose(
+    id,
+    c.start,
+    "hd-" + id,
+    a,
+    l,
+    h,
+    t,
+    side,
+    0,
+    ["rear", "bent", "onerow", "vrow", "straight", "clat", "vlat"].includes(id),
+  );
+}
+const support: Pair = [
+  [60, 92],
+  [25, 88],
+  [66, 101],
+  [25, 97],
+];
+const lean: P = [137, 119],
+  reach: P = [91, 79];
+const squat: Pair = [
+  [105, 153],
+  [101, 201],
+  [121, 157],
+  [119, 202],
+];
+const floorPull: Pair = [
+  [91, 165],
+  [50, 199],
+  [100, 174],
+  [63, 204],
+];
+hd("frontdel", [
+  [119, 94],
+  [115, 128],
+  [151, 60],
+  [188, 61],
+]);
+hd(
+  "clat",
+  [
+    [104, 128],
+    [77, 94],
+    [133, 124],
+    [120, 90],
+  ],
+  floorPull,
+  [149, 193],
+  [138, 130],
+);
+hd(
+  "cext",
+  [
+    [166, 47],
+    [201, 31],
+    [152, 39],
+    [188, 24],
+  ],
+  stride,
+  [120, 118],
+  [137, 59],
+);
+hd(
+  "upright",
+  [
+    [66, 58],
+    [99, 81],
+    [175, 58],
+    [141, 81],
+  ],
+  feet,
+  undefined,
+  undefined,
+  false,
+);
+hd("cablecurl", [
+  [120, 96],
+  [91, 69],
+  [105, 96],
+  [79, 66],
+]);
+hd(
+  "bent",
+  [
+    [130, 78],
+    [109, 113],
+    [119, 69],
+    [99, 107],
+  ],
+  feet,
+  lean,
+  reach,
+);
+hd(
+  "cpress",
+  [
+    [160, 63],
+    [196, 61],
+    [146, 69],
+    [182, 67],
+  ],
+  stride,
+);
+hd(
+  "rear",
+  [
+    [85, 93],
+    [88, 126],
+    [181, 57],
+    [216, 54],
+  ],
+  feet,
+  undefined,
+  undefined,
+  false,
+);
+hd(
+  "cshoulder",
+  [
+    [155, 36],
+    [183, 9],
+    [139, 34],
+    [165, 9],
+  ],
+  stride,
+);
+hd(
+  "glutekick",
+  support,
+  [
+    [121, 160],
+    [112, 201],
+    [176, 125],
+    [216, 140],
+  ],
+  lean,
+  reach,
+);
+hd(
+  "hack",
+  [
+    [135, 121],
+    [117, 153],
+    [120, 121],
+    [104, 154],
+  ],
+  [
+    [160, 152],
+    [154, 202],
+    [151, 158],
+    [139, 201],
+  ],
+  [115, 150],
+  [129, 91],
+);
+hd(
+  "donkey",
+  support,
+  [
+    [125, 159],
+    [116, 202],
+    [177, 136],
+    [211, 157],
+  ],
+  lean,
+  reach,
+);
+hd(
+  "toe",
+  [
+    [119, 90],
+    [105, 124],
+    [103, 90],
+    [90, 124],
+  ],
+  [
+    [115, 153],
+    [113, 193],
+    [127, 153],
+    [126, 193],
+  ],
+  [120, 109],
+  [120, 49],
+);
+hd(
+  "ccurl",
+  support,
+  [
+    [125, 160],
+    [115, 201],
+    [155, 156],
+    [193, 137],
+  ],
+  lean,
+  reach,
+);
+hd(
+  "cdead",
+  [
+    [119, 118],
+    [99, 150],
+    [102, 119],
+    [83, 150],
+  ],
+  squat,
+  [149, 142],
+  [111, 96],
+);
+hd(
+  "abduct",
+  [
+    [62, 78],
+    [25, 79],
+    [155, 89],
+    [160, 125],
+  ],
+  [
+    [107, 160],
+    [106, 203],
+    [159, 150],
+    [186, 185],
+  ],
+  undefined,
+  undefined,
+  false,
+);
+hd(
+  "adduct",
+  [
+    [62, 78],
+    [25, 79],
+    [155, 89],
+    [160, 125],
+  ],
+  [
+    [124, 160],
+    [152, 198],
+    [137, 161],
+    [138, 202],
+  ],
+  undefined,
+  undefined,
+  false,
+);
+hd(
+  "turn",
+  [
+    [135, 62],
+    [171, 59],
+    [175, 63],
+    [207, 59],
+  ],
+  stride,
+  undefined,
+  undefined,
+  false,
+);
+hd(
+  "morning",
+  [
+    [93, 116],
+    [86, 81],
+    [77, 111],
+    [77, 77],
+  ],
+  feet,
+  lean,
+  reach,
+);
+hd(
+  "clunge",
+  [
+    [156, 129],
+    [161, 96],
+    [138, 131],
+    [147, 100],
+  ],
+  [
+    [115, 184],
+    [73, 194],
+    [184, 155],
+    [189, 202],
+  ],
+  [144, 151],
+  [151, 91],
+);
+hd(
+  "bend",
+  [
+    [102, 94],
+    [95, 128],
+    [165, 93],
+    [157, 128],
+  ],
+  feet,
+  undefined,
+  [140, 61],
+  false,
+);
+hd(
+  "liftchop",
+  [
+    [133, 49],
+    [165, 27],
+    [175, 44],
+    [185, 17],
+  ],
+  stride,
+  undefined,
+  undefined,
+  false,
+);
+hd(
+  "onerow",
+  [
+    [96, 76],
+    [65, 88],
+    [135, 87],
+    [99, 81],
+  ],
+  stride,
+);
+hd(
+  "onepress",
+  [
+    [128, 92],
+    [131, 126],
+    [146, 64],
+    [182, 62],
+  ],
+  stride,
+);
+hd(
+  "through",
+  [
+    [135, 90],
+    [122, 124],
+    [115, 91],
+    [108, 125],
+  ],
+  stride,
+);
+hd(
+  "vrow",
+  [
+    [140, 92],
+    [106, 80],
+    [125, 99],
+    [96, 86],
+  ],
+  stride,
+);
+hd(
+  "vlat",
+  [
+    [119, 146],
+    [100, 115],
+    [107, 143],
+    [94, 110],
+  ],
+  floorPull,
+  [149, 193],
+  [138, 130],
+);
+hd(
+  "straight",
+  [
+    [120, 101],
+    [111, 136],
+    [102, 103],
+    [96, 136],
+  ],
+  feet,
+  [139, 122],
+  [108, 69],
+);
+hd(
+  "csquat",
+  [
+    [105, 135],
+    [90, 101],
+    [95, 132],
+    [82, 99],
+  ],
+  squat,
+  [146, 148],
+  [119, 94],
+);
+hd(
+  "anti",
+  [
+    [95, 75],
+    [60, 69],
+    [78, 67],
+    [48, 64],
+  ],
+  stride,
+);
+
 export const illustrated = Object.keys(positions);
 export const starting = (id: string) =>
   positions[id]?.start ??
@@ -770,6 +1465,73 @@ function equipment(p: Pose) {
   const pad = (s: string) => path(s, 15, "#596470");
   const line = (x: P, y: P) => path("M" + x + "L" + y, 2, gold);
 
+  if (p.kit.startsWith("hd-")) {
+    const id = p.kit.slice(3),
+      c = cablesById[id],
+      kit = c.attachments[0];
+    const y = c.height === "Low" ? 195 : c.height === "High" ? 21 : 74;
+    const single = [
+      "onepress",
+      "frontdel",
+      "bend",
+      "onerow",
+      "rear",
+      "clunge",
+    ].includes(id);
+    const end: P =
+      kit === "ankle"
+        ? p.legs[id === "adduct" ? 1 : 3]
+        : single
+          ? id === "bend"
+            ? b
+            : d
+          : [(b[0] + d[0]) / 2, (b[1] + d[1]) / 2];
+    const pivot: P = [end[0] - 10, end[1] + (y - end[1]) * 0.09];
+    return (
+      <>
+        {post(20)}
+        {wheel(26, y, 8)}
+        {line([26, y], c.pair ? b : pivot)}
+        {c.pair && (
+          <>
+            {post(222)}
+            {wheel(216, y, 8)}
+            {line([216, y], d)}
+          </>
+        )}
+        {kit === "ankle" ? (
+          <>
+            {line(pivot, end)}
+            {path("M" + end + "h9", 9, ink)}
+          </>
+        ) : kit === "rope" || kit === "vbar" ? (
+          path("M" + b + "L" + pivot + "L" + d, 4, kit === "rope" ? ink : metal)
+        ) : kit === "bars" || kit === "longbar" ? (
+          <>
+            {line(pivot, end)}
+            {path("M" + b + "L" + d, 5, metal)}
+            {kit === "longbar" &&
+              path("M" + b + "l-17 6M" + d + "l19 4", 5, metal)}
+          </>
+        ) : (
+          <>
+            {!c.pair && line(pivot, end)}
+            {(c.pair ? [b, d] : [end]).map(([x, y]) => (
+              <circle
+                key={x + "-" + y}
+                cx={x}
+                cy={y}
+                r="8"
+                fill="none"
+                stroke={metal}
+                strokeWidth="3"
+              />
+            ))}
+          </>
+        )}
+      </>
+    );
+  }
   switch (p.kit) {
     case "seat":
       return (
@@ -965,6 +1727,14 @@ function equipment(p: Pose) {
           {path("M179 46L215 55", 12, metal)}
         </>
       );
+    case "support":
+      return (
+        <>
+          {path("M9 190H232", 6)}
+          {path("M182 188V137H223V188", 8)}
+          {pad("M171 134H232")}
+        </>
+      );
     case "floor":
       return path("M9 190H232", 6);
     default:
@@ -1090,7 +1860,7 @@ export function Illustration({ e }: { e: Exercise }) {
             "translate(" +
             heel +
             ") rotate(" +
-            (angle(knee, heel) - 90) +
+            (angle(knee, heel) - 90 + (e.id === "toe" ? 31 : 0)) +
             ") scale(" +
             (!side ? n : 1) +
             " 1)"
@@ -1209,7 +1979,9 @@ export function Illustration({ e }: { e: Exercise }) {
         {leg(1)}
         {arm(-1)}
         {torso}
+        {p.kit === "ball" && medicineBall(ballCenters[e.id])}
         {arm(1)}
+        {p.kit === "ball" && joint(a[1], 5.8)}
         {p.kit === "overhead" && dumbbell([120, 16])}
         {p.kit === "goblet" && dumbbell([139, 90], 90)}
       </g>
