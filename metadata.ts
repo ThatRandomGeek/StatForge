@@ -21,6 +21,13 @@ export function stamp(d: Data, reset = false) {
   for (const [table, rows] of Object.entries(state)) {
     if (Array.isArray(rows)) {
       for (const r of rows) {
+        if (typeof r === "string") {
+          settings[table] = rows;
+          continue;
+        }
+        if ("recoveries" in r)
+          for (const record of r.recoveries ?? [])
+            track("recoveries/" + record.id, record);
         track(table + "/" + r.id, r);
         if ("items" in r) for (const i of r.items) track("items/" + i.id, i);
         if ("circuit" in r && typeof r.circuit === "object") {

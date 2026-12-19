@@ -1,3 +1,5 @@
+import { Frame, Regalia, fabrics, skins } from "./party";
+import { party } from "./adventure";
 import { cables as cablesById } from "./cable";
 import type { Exercise } from "./schema";
 import { useId } from "react";
@@ -1420,7 +1422,339 @@ hd(
   stride,
 );
 
+// Start and finish share the same training station and viewpoint.
+const setupPoses: Record<string, Pose> = {};
+const facing: Pair = [
+  [88, 60],
+  [54, 68],
+  [76, 59],
+  [44, 70],
+];
+const away: Pair = [
+  [116, 84],
+  [139, 64],
+  [102, 85],
+  [125, 63],
+];
+const chestGrip: Pair = [
+  [94, 84],
+  [118, 68],
+  [147, 84],
+  [125, 68],
+];
+function initial(id: string, a: Pair, l?: Pair, h?: P, t?: P) {
+  const p = positions[id];
+  setupPoses[id] = {
+    ...p,
+    arms: a,
+    legs: l ?? p.legs,
+    hip: h ?? p.hip,
+    chest: t ?? p.chest,
+  };
+}
+initial("frontdel", arms);
+initial("lateral", [
+  [85, 88],
+  [80, 124],
+  [125, 91],
+  [108, 122],
+]);
+initial("clat", [
+  [113, 105],
+  [82, 81],
+  [104, 108],
+  [95, 75],
+]);
+initial("cext", [
+  [151, 31],
+  [118, 49],
+  [137, 26],
+  [104, 44],
+]);
+initial("upright", arms);
+initial("cablecurl", [
+  [120, 93],
+  [104, 129],
+  [106, 92],
+  [89, 126],
+]);
+initial("bent", [
+  [78, 104],
+  [52, 131],
+  [66, 98],
+  [40, 124],
+]);
+initial("triceps", [
+  [122, 91],
+  [92, 67],
+  [105, 88],
+  [78, 62],
+]);
+initial("cpress", away);
+initial("rear", [
+  [85, 93],
+  [88, 126],
+  [107, 58],
+  [72, 60],
+]);
+initial("cshoulder", away);
+initial("fly", [
+  [66, 68],
+  [32, 65],
+  [174, 68],
+  [208, 65],
+]);
+initial("glutekick", support, [
+  [121, 160],
+  [112, 201],
+  [154, 159],
+  [147, 200],
+]);
+initial(
+  "hack",
+  [
+    [126, 90],
+    [106, 123],
+    [113, 89],
+    [95, 122],
+  ],
+  feet,
+  [120, 118],
+  [120, 57],
+);
+initial("donkey", support, [
+  [125, 159],
+  [116, 202],
+  [123, 154],
+  [158, 173],
+]);
+initial(
+  "toe",
+  [
+    [119, 99],
+    [105, 133],
+    [103, 99],
+    [90, 133],
+  ],
+  feet,
+  [120, 118],
+  [120, 57],
+);
+initial("ccurl", support, [
+  [125, 160],
+  [115, 201],
+  [155, 156],
+  [149, 199],
+]);
+initial(
+  "cdead",
+  [
+    [120, 93],
+    [104, 129],
+    [106, 92],
+    [89, 126],
+  ],
+  feet,
+  [120, 118],
+  [120, 57],
+);
+initial("abduct", positions.abduct.arms, feet);
+initial("adduct", positions.adduct.arms, [
+  [85, 157],
+  [64, 195],
+  [137, 161],
+  [138, 202],
+]);
+initial("turn", [
+  [69, 62],
+  [39, 65],
+  [111, 61],
+  [75, 65],
+]);
+initial(
+  "morning",
+  [
+    [142, 91],
+    [117, 58],
+    [104, 91],
+    [109, 58],
+  ],
+  feet,
+  [120, 118],
+  [120, 57],
+);
+initial("clunge", away, feet, [120, 118], [120, 57]);
+initial("bend", arms, feet, [120, 118], [120, 57]);
+initial("pallof", chestGrip);
+initial("chop", [
+  [66, 43],
+  [39, 24],
+  [110, 51],
+  [78, 32],
+]);
+initial("liftchop", [
+  [81, 86],
+  [72, 116],
+  [116, 87],
+  [88, 115],
+]);
+initial("onerow", [
+  [96, 76],
+  [65, 88],
+  [78, 65],
+  [45, 72],
+]);
+initial("onepress", [
+  [128, 92],
+  [131, 126],
+  [101, 86],
+  [124, 63],
+]);
+initial(
+  "through",
+  [
+    [139, 111],
+    [125, 145],
+    [125, 107],
+    [113, 141],
+  ],
+  stride,
+  [101, 126],
+  [148, 88],
+);
+initial("face", [
+  [101, 51],
+  [133, 43],
+  [175, 52],
+  [203, 42],
+]);
+initial("vrow", facing);
+initial("vlat", [
+  [112, 104],
+  [87, 81],
+  [104, 103],
+  [81, 78],
+]);
+initial("straight", [
+  [84, 45],
+  [55, 27],
+  [70, 47],
+  [41, 30],
+]);
+initial(
+  "csquat",
+  [
+    [108, 88],
+    [97, 57],
+    [95, 89],
+    [86, 57],
+  ],
+  feet,
+  [120, 118],
+  [120, 57],
+);
+initial("anti", away);
+
+pose(
+  "loop-apart",
+  "Keep a light stretch between hands at chest height.",
+  "apart",
+  [
+    [61, 59],
+    [27, 60],
+    [179, 59],
+    [213, 60],
+  ],
+  feet,
+  undefined,
+  undefined,
+  false,
+  0,
+  true,
+);
+pose(
+  "loop-curl",
+  "Secure the loop under both feet.",
+  "curlband",
+  positions["9"].arms,
+);
+pose(
+  "loop-row",
+  "Face a stable rated anchor.",
+  "rowband",
+  positions.vrow.arms,
+  stride,
+  undefined,
+  undefined,
+  true,
+  0,
+  true,
+);
+pose(
+  "loop-extend",
+  "Hold the loop behind you, one hand low.",
+  "extendband",
+  [
+    [92, 94],
+    [112, 126],
+    [146, 29],
+    [140, 6],
+  ],
+  stride,
+  undefined,
+  undefined,
+  false,
+  0,
+  true,
+);
+pose("loop-warm", "Elbows tucked and bent.", "apart", [
+  [89, 90],
+  [57, 82],
+  [151, 90],
+  [183, 82],
+]);
+pose(
+  "loop-bridge",
+  "Start on your back with knees bent and loop over hips.",
+  "bridgeband",
+  [
+    [85, 192],
+    [120, 195],
+    [96, 185],
+    [128, 190],
+  ],
+  [
+    [158, 150],
+    [176, 191],
+    [166, 155],
+    [194, 192],
+  ],
+  [121, 158],
+  [63, 182],
+  true,
+);
+pose(
+  "loop-stretch",
+  "Sit tall with band around midfoot.",
+  "footband",
+  [
+    [155, 134],
+    [169, 162],
+    [143, 138],
+    [155, 168],
+  ],
+  [
+    [151, 181],
+    [193, 179],
+    [157, 192],
+    [202, 188],
+  ],
+  [112, 188],
+  [119, 126],
+  true,
+);
 export const illustrated = Object.keys(positions);
+export const illustratedStarts = Object.keys(setupPoses);
 export const starting = (id: string) =>
   positions[id]?.start ??
   "Check your stance and equipment setup before beginning.";
@@ -1532,7 +1866,25 @@ function equipment(p: Pose) {
       </>
     );
   }
+  const loop = (points: P[]) =>
+    path("M" + points.join("L") + "Z", 3, "#60c19a");
   switch (p.kit) {
+    case "apart":
+    case "extendband":
+      return loop([b, d, [b[0], b[1] + 4]]);
+    case "curlband":
+      return loop([b, p.legs[1], p.legs[3], d]);
+    case "rowband":
+      return (
+        <>
+          {post(19)}
+          {loop([[20, 85], b, d])}
+        </>
+      );
+    case "bridgeband":
+      return loop([b, [121, 139], d]);
+    case "footband":
+      return loop([b, [206, 181], d]);
     case "seat":
       return (
         <>
@@ -1741,9 +2093,18 @@ function equipment(p: Pose) {
       return null;
   }
 }
-export function Illustration({ e }: { e: Exercise }) {
+export function Illustration({
+  e,
+  character = "",
+  initial = false,
+}: {
+  e: Exercise;
+  character?: string;
+  initial?: boolean;
+}) {
+  const day = character ? party.indexOf(character) : 0;
   const uid = useId();
-  const p = positions[e.id];
+  const p = initial ? setupPoses[e.id] : positions[e.id];
   if (!p) return <span className="fallback">Text guide</span>;
   const { hip: h, chest: t, arms: a, legs: l, side, back } = p;
   const angle = (s: P, f: P) =>
@@ -1835,7 +2196,26 @@ export function Illustration({ e }: { e: Exercise }) {
         {p.db && (p.db === 2 || n === 1)
           ? dumbbell(hand, p.kit === "carry" || p.kit === "hold" ? 15 * n : 0)
           : null}
-        {joint(hand, 5.8)}
+        {day > 0 && (
+          <path
+            d={
+              "M" +
+              hand +
+              "L" +
+              [
+                hand[0] * 0.65 + elbow[0] * 0.35,
+                hand[1] * 0.65 + elbow[1] * 0.35,
+              ]
+            }
+            stroke={fabrics[day]}
+            strokeWidth="11"
+          />
+        )}
+        {day > 0 ? (
+          <circle cx={hand[0]} cy={hand[1]} r="5.8" fill={skins[day]} />
+        ) : (
+          joint(hand, 5.8)
+        )}
       </g>
     );
   }
@@ -1936,33 +2316,48 @@ export function Illustration({ e }: { e: Exercise }) {
         </g>
       ))}
       <path fill="#46505a" d="M-18 -10Q0 -6 18 -10L19 -4L0 8L-19 -4Z" />
+      {day > 0 && <Regalia day={day} back={back} />}
       {p.kit === "belt" && (
         <path d="M-22 -12H22" stroke={gold} strokeWidth="7" />
       )}
-      <path
-        fill={gray}
-        d="M-8 -79Q-17 -100 0 -102Q16 -101 10 -84L6 -73L-2 -72Z"
-      />
-      <path fill="#fff" opacity=".23" d="M-9 -89Q-7 -104 5 -99L-3 -95Z" />
+      {!day && (
+        <path
+          fill={gray}
+          d="M-8 -79Q-17 -100 0 -102Q16 -101 10 -84L6 -73L-2 -72Z"
+        />
+      )}
+      {!day && (
+        <path fill="#fff" opacity=".23" d="M-9 -89Q-7 -104 5 -99L-3 -95Z" />
+      )}
     </g>
   );
   return (
     <svg
       data-pose={e.id}
-      viewBox="0 0 240 220"
+      data-character={character || undefined}
+      data-position={initial ? "start" : "finish"}
+      viewBox={day ? "-8 -12 256 244" : "0 0 240 220"}
       role="img"
       aria-label={
-        e.name + " · " + e.primary + " primary, " + e.secondary + " secondary"
+        (character ? character + " · " : "") +
+        (initial ? "Start · " : "") +
+        e.name +
+        " · " +
+        e.primary +
+        " primary, " +
+        e.secondary +
+        " secondary"
       }
       className="anatomy"
     >
       <defs>
         <linearGradient id={uid}>
           <stop stopColor="#859099" />
-          <stop offset=".42" stopColor="#d0d5d8" />
+          <stop offset=".42" stopColor={day ? "#a7a6a4" : "#d0d5d8"} />
           <stop offset="1" stopColor="#89959f" />
         </linearGradient>
       </defs>
+      {day > 0 && <Frame day={day} uid={uid} />}
       <ellipse
         cx="120"
         cy={p.kit === "floor" ? 192 : 208}

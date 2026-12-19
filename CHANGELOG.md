@@ -1,3 +1,14 @@
+# StatForge v0.1.6
+
+[Adventurer week, artwork provenance, update behavior and manual checks](docs/v016/README.md)
+
+- SF-ENH-044–045 and 055–056 add five training days, two rest days, three Gauntlet rounds and direct cooldown.
+- SF-BUG-004 and SF-ENH-046–048, 050 select a single recovery timer, record elapsed recovery automatically and add optional local sound patterns.
+- SF-ENH-049 and 054 add paired HOIST diagrams and five original adventurer styles with standard anatomy available.
+- SF-ENH-051–053 add long-loop bands, persistent exclusions and the HD1900 pin chart with independent stack records.
+- SF-BUG-005 separates estimated carry and sled targets while keeping comparable previous trips.
+- SF-ENH-057 adds safe waiting-worker activation, update status and build-specific offline caches.
+
 # StatForge v0.1.5
 
 Includes the unmerged v0.1.4 changes below. The previous production baseline was v0.1.3. [Cable week, artwork, setup guide and iPhone checklist](docs/v015/README.md).

@@ -1,10 +1,11 @@
+import { previousWeek } from "./ui";
 import { button, jump } from "./ui";
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 for (const width of [320, 390, 430, 1280])
   test("layout " + width, async ({ page: p }) => {
     await p.setViewportSize({ width, height: 850 });
-    await p.goto("/");
+    await previousWeek(p);
     await p.getByLabel("Sunday", { exact: true }).click();
     await p.screenshot({ path: test.info().outputPath("home.png") });
     for (const name of [
@@ -25,7 +26,7 @@ for (const width of [320, 390, 430, 1280])
 test("recover and complete offline", async ({ page: p, context }) => {
   const click = (name: string) =>
     p.getByRole("button", { name, exact: true }).first().click();
-  await p.goto("/");
+  await previousWeek(p);
   await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await click("Campaign");
   await click("Sunday");
@@ -50,7 +51,9 @@ test("recover and complete offline", async ({ page: p, context }) => {
   await click("Sunday");
   await expect(p.getByText("55 min", { exact: false }).first()).toBeVisible();
   await click("History");
-  await expect(p.locator("summary")).toHaveCount(1);
+  await expect(
+    p.locator("summary").filter({ hasText: "The Vanguard" }),
+  ).toHaveCount(1);
   await click("Stats");
   await expect(p.getByText(/12 lb each/)).toBeVisible();
   await click("Settings");
@@ -71,7 +74,7 @@ test("recover draft inputs, switch cardio and log each side", async ({
 }) => {
   const click = (name: string) =>
     p.getByRole("button", { name, exact: true }).first().click();
-  await p.goto("/");
+  await previousWeek(p);
   await click("Campaign");
   await p.getByLabel("Select campaign").selectOption("original");
   await click("Sunday");

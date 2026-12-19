@@ -1,3 +1,14 @@
+import { Pin } from "./pins";
+import {
+  bands,
+  isBand,
+  bandId,
+  bandKeys,
+  stack,
+  pinProfile,
+  pinSource,
+} from "./adventure";
+import { checkTimers, recovery, alertTimer, unlock, endRest } from "./recovery";
 import {
   cables,
   gear,
@@ -24,7 +35,7 @@ import { paired } from "./library";
 import { modes, resistance, tracking, isBall } from "./catalog";
 import { extraFields, requiredFields } from "./schema";
 import { pounds, type Data } from "./schema";
-import { useEffect, useState } from "react";
+import { useEffectEvent, useEffect, useState } from "react";
 import { id, type Session, type Entry, type Log } from "./data";
 import type { Props } from "./library";
 export const submissions = new WeakMap<Entry, number>();
@@ -68,6 +79,56 @@ export function Rest({ d, save }: Props) {
         />
         Auto-start rest
       </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={d.sound}
+          onChange={() => {
+            d.sound = !d.sound;
+            if (d.sound) unlock();
+            save();
+          }}
+        />{" "}
+        Timer sounds
+      </label>
+      <label>
+        Alert volume
+        <input
+          type="range"
+          min="0"
+          max="1"
+          step="0.05"
+          value={d.volume}
+          onChange={(ev) => {
+            d.volume = +ev.target.value;
+            save();
+          }}
+        />
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={d.countdown}
+          onChange={() => {
+            d.countdown = !d.countdown;
+            save();
+          }}
+        />{" "}
+        Final three-second countdown
+      </label>
+      <button
+        type="button"
+        onClick={() => {
+          unlock();
+          setTimeout(() => alertTimer(d, "set", true), 100);
+        }}
+      >
+        Test sound
+      </button>
+      <small className="wrap">
+        Keep the app visible for sounds. Silent mode, backgrounding or screen
+        lock can suppress alerts.
+      </small>
       {"vibrate" in navigator && (
         <label>
           <input
@@ -99,33 +160,39 @@ export function Rest({ d, save }: Props) {
     </>
   );
 }
-export function useDeadline(active: Session | undefined, buzz: boolean) {
-  const deadline = active?.rest;
+export function useDeadline(
+  active: Session | undefined,
+  d: Data,
+  save: () => void,
+) {
   const [, tick] = useState(0);
+  const persist = useEffectEvent(save);
+  useEffect(() => {
+    const prime = () => {
+      if (d.sound) unlock();
+    };
+    document.addEventListener("click", prime, true);
+    document.addEventListener("touchend", prime, true);
+    return () => {
+      document.removeEventListener("click", prime, true);
+      document.removeEventListener("touchend", prime, true);
+    };
+  }, [d]);
   useEffect(() => {
     if (!active) return;
-    function refresh() {
-      tick((t) => t + 1);
-      if (
-        deadline &&
-        Date.now() >= deadline &&
-        Date.now() - deadline < 1200 &&
-        buzz &&
-        !document.hidden &&
-        !notified
-      ) {
-        notified = true;
-        navigator.vibrate?.(250);
-      }
-    }
-    let notified = false;
-    const timer = setInterval(refresh, 1000);
+    const refresh = () => {
+      if (!active.end && checkTimers(d, active)) persist();
+      else tick((t) => t + 1);
+    };
+    const timer = setInterval(refresh, 500);
     document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("pageshow", refresh);
     return () => {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("pageshow", refresh);
     };
-  }, [active, deadline, buzz]);
+  }, [active, d]);
 }
 export function Logger({
   d,
@@ -176,6 +243,27 @@ export function Logger({
     defaults[fields.find((k) => k.includes("lb"))!] = i.load;
   const cable = cables[e.id];
   const gym = s.gym ?? d.gym;
+  const band = isBand(e.id);
+  const colors = bands.filter((c) => ready(d, bandId(c), gym));
+  const color = band
+    ? (edit?.values.color ??
+      i.draft?.color ??
+      d.sets
+        .slice()
+        .reverse()
+        .find(
+          (l) =>
+            l.exercise === e.id &&
+            l.gym === gym &&
+            colors.includes(l.values.color),
+        )?.values.color ??
+      colors[0] ??
+      "Green")
+    : "";
+  if (band) {
+    defaults.color = color;
+    if (e.type === 1) defaults["duration sec"] = i.duration ?? "20";
+  }
   const machines = stations(d, e, gym);
   const choices = cable?.attachments.filter((x) => ready(d, x, gym)) ?? [];
   const configured = cable && mode === 4 && (!edit || edit.values.attachment);
@@ -193,12 +281,14 @@ export function Logger({
         )
     : undefined;
   const saved = edit?.values ?? i.draft ?? recent?.values;
-  const station = configured
-    ? (saved?.station ??
-      (i.draft && !i.draft.station ? e.gear : recent?.gear) ??
-      machines[0] ??
-      e.gear)
-    : e.gear;
+  const station = band
+    ? bandId(color)
+    : configured
+      ? (saved?.station ??
+        (i.draft && !i.draft.station ? e.gear : recent?.gear) ??
+        machines[0] ??
+        e.gear)
+      : e.gear;
   if (configured)
     Object.assign(defaults, {
       station,
@@ -209,6 +299,17 @@ export function Logger({
       position: saved?.position ?? "",
       setup: saved?.setup ?? "",
     });
+  const hoist = configured && station === gear(d, "dual")?.id;
+  const usePins =
+    hoist &&
+    (saved?.selectionMode === "pin" ||
+      (!saved?.selectionMode && !edit && !i.draft));
+  if (usePins) {
+    defaults.unit = "lb";
+    defaults.selectionMode = "pin";
+    defaults.pin = "1";
+    if (defaults.cables === "2") defaults.pin2 = "1";
+  }
   const comparable = [...d.sets, ...d.cardio]
     .reverse()
     .find(
@@ -218,6 +319,7 @@ export function Logger({
         l.mode === mode &&
         l.method === method &&
         l.gear === station &&
+        !!l.stacks === !!usePins &&
         (!configured ||
           setupKeys.every(
             (k) => k === "setup" || (l.values[k] ?? "") === defaults[k],
@@ -226,12 +328,19 @@ export function Logger({
   const estimated =
     corrected ??
     edit?.estimated ??
-    (!i.draft && i.estimated && i.distance === "30"
+    (!i.draft && i.estimated && (sled || carry)
       ? comparable?.estimated
       : undefined) ??
     i.estimated ??
     (sled && s.gym === "bartolo");
   const prev = { ...comparable?.values };
+  if (usePins && saved?.selectionMode === "pin") {
+    defaults.pin = saved.pin;
+    if (defaults.cables === "2") defaults.pin2 = saved.pin2 ?? "1";
+  }
+  if (band) delete prev.manufacturer;
+  delete prev["rest sec"];
+
   for (const k of fields)
     if (k.includes("reps")) defaults[k] = i.target.match(/\d+/)?.[0] ?? "";
   if (i.seconds)
@@ -243,7 +352,7 @@ export function Logger({
     if (
       i.distance &&
       !current.length &&
-      (!comparable || i.distance !== "30" || !i.estimated)
+      (!comparable || !i.estimated || i.distance !== (carry ? "60" : "30"))
     )
       prev["ft per trip"] = i.distance;
   }
@@ -267,6 +376,41 @@ export function Logger({
     }
   function change(k: string, v: string) {
     const values = { ...draft, [k]: v };
+    if (k === "color") {
+      values.configuration = "";
+      values.anchor = "";
+    }
+    if (
+      k === "selectionMode" ||
+      k === "station" ||
+      k === "unit" ||
+      k === "attachment" ||
+      k === "pulley" ||
+      k === "position" ||
+      k === "cables"
+    ) {
+      delete values.pin;
+      delete values.pin2;
+      values.lb = "";
+      values.selectionMode =
+        k === "selectionMode"
+          ? v
+          : k === "station"
+            ? v === gear(d, "dual")?.id
+              ? "pin"
+              : "manual"
+            : k === "unit"
+              ? "manual"
+              : usePins
+                ? "pin"
+                : "manual";
+      if (values.selectionMode === "pin") {
+        values.pin = "1";
+        values.unit = "lb";
+        if (values.cables === "2") values.pin2 = "1";
+      } else if (k === "selectionMode" || k === "station")
+        values.unit = "index";
+    }
     if (
       configured &&
       [
@@ -308,7 +452,7 @@ export function Logger({
       .filter(Boolean)
       .join(" · ");
   }
-  const showMode = !functional && !timed && !ball && !cable;
+  const showMode = !band && !functional && !timed && !ball && !cable;
   return (
     <>
       {current.map((l, j) => (
@@ -337,6 +481,7 @@ export function Logger({
           <button
             onClick={() => {
               if (s.end && !confirm("Remove this set from history?")) return;
+              if (!s.end) endRest(s);
               requestExtra(false);
               submissions.delete(i);
               d.sets = d.sets.filter((x) => x !== l);
@@ -388,8 +533,33 @@ export function Logger({
             if (configured)
               for (const key of ["station", ...setupKeys])
                 values[key] = draft[key] ?? "";
+            const stacks: Log["stacks"] = usePins
+              ? {
+                  profile: pinProfile,
+                  source: pinSource,
+                  unit: "lb",
+                  first: stack(+draft.pin),
+                  second: draft.cables === "2" ? stack(+draft.pin2) : undefined,
+                }
+              : undefined;
+            if (configured) values.selectionMode = usePins ? "pin" : "manual";
+            if (stacks) {
+              values.pin = draft.pin;
+              values["stack selection"] = String(stacks.first.selected);
+              if (stacks.second) values.pin2 = draft.pin2;
+            }
+            if (band) {
+              for (const k of bandKeys) if (draft[k]) values[k] = draft[k];
+              const g = gear(d, station);
+              if (g?.manufacturer) values.manufacturer = g.manufacturer;
+              if (g?.range) values.range = g.range;
+            }
             const measurement = {
-              actual: configured ? conversion(station, values) : undefined,
+              stacks,
+              actual:
+                configured && !usePins
+                  ? conversion(station, values)
+                  : undefined,
               values,
               mode,
               method,
@@ -436,18 +606,10 @@ export function Logger({
                     ? s.circuit?.roundIds?.[i.round]
                     : undefined,
               });
-              const rest = i.circuit
-                ? s.circuit?.between
-                : values["rest sec"]
-                  ? +values["rest sec"]
-                  : d.seconds;
-              if (!cardio && d.auto && rest) {
-                delete s.recoveryFrom;
-                delete s.restPaused;
-                s.rest = Date.now() + rest * 1000;
-              }
               delete i.draft;
               if (!optional && progress(d, i).done) advance(d, s, i, true);
+              else if (!optional) recovery(d, s, i, i);
+              else endRest(s);
             }
             save();
           }}
@@ -463,7 +625,7 @@ export function Logger({
               <summary>
                 {gear(d, station)?.name} · {attachments[draft.attachment]} ·{" "}
                 {draft.pulley} {draft.position} · {draft.cables}× {draft.unit} ·
-                Actual resistance unknown
+                {usePins ? "HOIST chart" : "Actual resistance unknown"}
                 {!edit &&
                 (!choices.includes(draft.attachment) ||
                   !machines.includes(station))
@@ -491,7 +653,9 @@ export function Logger({
                     ["Low", "Mid-height", "High", "Custom"],
                   ],
                   ["cables", "Cable count", ["1", "2"]],
-                  ["unit", "Stack units", ["index", "lb", "kg"]],
+                  ...(!usePins
+                    ? [["unit", "Stack units", ["index", "lb", "kg"]] as const]
+                    : []),
                 ] as const
               ).map(([key, label, options]) => (
                 <label key={key}>
@@ -530,6 +694,71 @@ export function Logger({
                 />
               </label>
             </details>
+          )}
+          {band && (
+            <div className="full">
+              <label>
+                Long-loop band
+                <select
+                  aria-label="Band color"
+                  value={color}
+                  onChange={(ev) => change("color", ev.target.value)}
+                >
+                  {[...new Set([...colors, color])].map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
+              </label>
+              <small>
+                {gear(d, station)?.range ?? "Resistance unknown"} · No inferred
+                load
+              </small>
+              <details>
+                <summary>Band setup</summary>
+                {["configuration", "anchor"].map((k) => (
+                  <label key={k}>
+                    {k}
+                    <input
+                      value={draft[k] ?? ""}
+                      onChange={(ev) => change(k, ev.target.value)}
+                    />
+                  </label>
+                ))}
+              </details>
+            </div>
+          )}
+          {hoist && (
+            <label className="full">
+              <input
+                type="checkbox"
+                checked={!usePins}
+                onChange={(ev) =>
+                  change("selectionMode", ev.target.checked ? "manual" : "pin")
+                }
+              />{" "}
+              Custom / unknown resistance
+            </label>
+          )}
+          {usePins && (
+            <>
+              <Pin
+                value={+draft.pin}
+                label={draft.cables === "2" ? "Left pin" : "Pin"}
+                set={(n) => change("pin", String(n))}
+              />
+              {draft.cables === "2" && (
+                <>
+                  <Pin
+                    value={+draft.pin2}
+                    label="Right pin"
+                    set={(n) => change("pin2", String(n))}
+                  />
+                  <small className="full">
+                    Independent stacks · combined resistance unknown
+                  </small>
+                </>
+              )}
+            </>
           )}
           {showMode && e.id !== "stepup" && (
             <label className="full">
@@ -589,6 +818,8 @@ export function Logger({
             </label>
           )}
           {fields.map((k, j) => {
+            if (usePins && k === "lb") return null;
+            if (k === "rest sec" && !edit) return null;
             if (ball && k === "implements" && !edit) return null;
             if (k === "lb" && mode === 5 && !edit) return null;
             if (k === "side")
@@ -723,6 +954,14 @@ export function Logger({
             (timed || fields.includes("duration sec") || method === 8) && (
               <Work
                 i={i}
+                goal={
+                  Number(
+                    timed && !i.seconds
+                      ? Number(draft.min) * 60
+                      : draft[method === 8 ? "work sec" : "duration sec"],
+                  ) || 0
+                }
+                before={() => endRest(s)}
                 save={save}
                 onTime={(n) =>
                   change(
@@ -776,6 +1015,10 @@ export function Logger({
             }}
             disabled={
               (!!i.work?.since && !edit) ||
+              (band &&
+                !edit &&
+                (!colors.includes(color) ||
+                  (e.id === "loop-row" && !d.anchorChecked))) ||
               (!!configured &&
                 !edit &&
                 (!choices.includes(draft.attachment) ||
@@ -865,7 +1108,26 @@ export function rebuildRecords(d: Data) {
       ...configKey(l),
     ]);
     const amount = l.mode === 4 ? load(l) : load(l) / pounds;
-    if (amount > (best.get(scope) ?? 0)) {
+    if (l.stacks?.second) {
+      for (const [side, row] of [
+        ["Left", l.stacks.first],
+        ["Right", l.stacks.second],
+      ] as const) {
+        const key = JSON.stringify([scope, side]);
+        if (row.selected > (best.get(key) ?? 0)) {
+          best.set(key, row.selected);
+          d.records.push({
+            id: previousCable.get(l.id + key) ?? id(),
+            exercise: l.exercise,
+            log: l.id,
+            weight: 0,
+            scope: key,
+            selection: row.selected,
+            stackSide: side,
+          });
+        }
+      }
+    } else if (amount > (best.get(scope) ?? 0)) {
       best.set(scope, amount);
       d.records.push({
         id: previous.get(l.id) ?? id(),
@@ -877,7 +1139,13 @@ export function rebuildRecords(d: Data) {
       });
     }
     for (const perf of cableBests(l)) {
-      const key = JSON.stringify([scope, amount, perf.unit, perf.side]);
+      const key = JSON.stringify([
+        scope,
+        amount,
+        l.stacks?.second?.selected,
+        perf.unit,
+        perf.side,
+      ]);
       if (perf.amount > (best.get(key) ?? 0)) {
         best.set(key, perf.amount);
         d.records.push({

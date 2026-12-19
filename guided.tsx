@@ -1,3 +1,5 @@
+import { hero } from "./adventure";
+import { endRest, pending, beginRest } from "./recovery";
 import { refreshViewport } from "./navigation";
 import { useLayoutEffect, useRef, useState } from "react";
 import {
@@ -44,6 +46,9 @@ export function Guided({
   details: (l: Log) => string;
 }) {
   const [recurring, setRecurring] = useState(false);
+  const character = hero(s.routine);
+  const [anatomical, toggle] = useState(d.anatomical);
+  const avatar = anatomical ? "" : character;
   const [overview, show] = useState(false);
   const guideModal = useRef<HTMLDialogElement>(null);
   const [choice, choose] = useState<{
@@ -96,6 +101,7 @@ export function Guided({
     : [];
   function go(i?: Entry) {
     if (current) pauseWork(current);
+    if (s.rest || s.restPaused) endRest(s);
     s.cursor = i?.id ?? "review";
     delete s.notice;
     show(false);
@@ -103,11 +109,11 @@ export function Guided({
     save();
   }
   function rest(action: number | "pause" | "skip") {
+    const r = pending(s);
+    if (r && typeof action === "number") r.extended += action;
     if (action === "skip") {
       if (current) submissions.delete(current);
-      s.rest = 0;
-      delete s.restPaused;
-      delete s.recoveryFrom;
+      endRest(s);
     } else if (action === "pause") {
       if (s.restPaused) {
         s.rest = Date.now() + s.restPaused;
@@ -186,7 +192,19 @@ export function Guided({
                 s.elapsed += Date.now() - s.running;
                 s.running = 0;
                 s.items.forEach(pauseWork);
-              } else s.running = Date.now();
+                if (s.rest > Date.now()) {
+                  s.resumeRecovery = true;
+                  s.restPaused = s.rest - Date.now();
+                  s.rest = 0;
+                }
+              } else {
+                s.running = Date.now();
+                if (s.resumeRecovery && s.restPaused) {
+                  s.rest = s.running + s.restPaused;
+                  delete s.restPaused;
+                }
+                delete s.resumeRecovery;
+              }
               save();
             }}
           >
@@ -198,7 +216,14 @@ export function Guided({
         </div>
         {!!remaining && (
           <div className="row restbar">
-            <b>Rest {Math.ceil(remaining / 1000)}s</b>
+            <b>
+              {pending(s)?.kind === "round"
+                ? "Round recovery"
+                : pending(s)?.kind === "transition"
+                  ? "Transition"
+                  : "Rest"}{" "}
+              {Math.ceil(remaining / 1000)}s
+            </b>
             <button onClick={() => rest(15)}>+15s</button>
             <button onClick={() => rest(30)}>+30s</button>
             <button onClick={() => rest("pause")}>
@@ -239,11 +264,12 @@ export function Guided({
                   aria-label="Open exercise guide"
                   onClick={() => guideModal.current?.showModal()}
                 >
-                  <Illustration e={g} />
+                  <Illustration e={g} character={avatar} />
                   <ZoomIn />
                 </button>
                 <div>
                   <small>
+                    {character && <>{character} · </>}
                     {p.status} {current.optional ? "· Optional" : ""}
                   </small>
                   <h2>
@@ -306,15 +332,46 @@ export function Guided({
                   Close guide
                 </button>
                 <h2>{e.name}</h2>
-                <Illustration e={g} />
+                {character && (
+                  <button
+                    aria-pressed={anatomical}
+                    onClick={() => toggle(!anatomical)}
+                  >
+                    {anatomical ? "Show " + character : "Show standard anatomy"}
+                  </button>
+                )}
+                {cables[e.id] && (
+                  <>
+                    <h3>1 · Start</h3>
+                    <Illustration e={g} initial character={avatar} />
+                    <p>
+                      {cables[e.id].pair ? "Two cables" : "One cable"} ·{" "}
+                      {cables[e.id].exercise.type === 2
+                        ? "Work each side"
+                        : "Both sides"}{" "}
+                      · {cables[e.id].height} pulley
+                    </p>
+                    <p>{cables[e.id].start}</p>
+                    <h3>2 · {e.id === "anti" ? "Hold" : "Finish"}</h3>
+                  </>
+                )}
+                <Illustration e={g} character={avatar} />
                 <p>
                   Primary · {g.primary || "Unspecified"} <br />
                   Secondary · {g.secondary || "Unspecified"}
                 </p>
-                <b>Starting position</b>
-                <p>{starting(e.id)}</p>
+                {!cables[e.id] && (
+                  <>
+                    <b>Starting position</b>
+                    <p>{starting(e.id)}</p>
+                  </>
+                )}
                 <b>Movement</b>
-                <p>{g.cue || "Use your saved exercise instructions."}</p>
+                <p>
+                  {cables[e.id]?.exercise.cue ||
+                    g.cue ||
+                    "Use your saved exercise instructions."}
+                </p>
                 <p>Avoid · {g.mistake || "Rushing the movement."}</p>
                 <Guidance d={d} e={e} />
                 {e.image && (
@@ -366,13 +423,18 @@ export function Guided({
                       .join(" · ")}
                   </p>
                 )}
+              {cables[e.id] && (
+                <p className="cable-tip">
+                  {cables[e.id].start} {cables[e.id].exercise.cue}
+                </p>
+              )}
               {recovering && !p.resolved ? (
                 <p>
                   Recovery · Skip rest when ready or wait for the countdown.
                 </p>
               ) : null}
               {!s.running && <p>Workout paused. Resume to continue.</p>}
-              <fieldset disabled={!s.running}>
+              <fieldset disabled={!s.running || !!s.afterRest}>
                 <Logger
                   d={d}
                   save={save}
@@ -604,6 +666,16 @@ export function Guided({
               <summary>
                 Logging settings · {d.auto ? d.seconds + "s" : "rest off"}
               </summary>
+              {current && s.running && !remaining && !current.work?.since && (
+                <button
+                  onClick={() => {
+                    beginRest(s, current, "manual", d.seconds || 60);
+                    save();
+                  }}
+                >
+                  Rest now
+                </button>
+              )}
               <Rest d={d} save={save} />
               {current &&
                 !logs.length &&

@@ -1,4 +1,14 @@
 import {
+  installAdventure,
+  isBand,
+  bandKeys,
+  bands,
+  bandId,
+  pinProfile,
+  pinSource,
+  stack,
+} from "./adventure";
+import {
   conversion,
   installCable,
   cables,
@@ -39,7 +49,14 @@ const item = z.object({
   perSide: z.boolean().optional(),
   replaced: key.optional(),
   substituteOf: key.optional(),
-  work: z.object({ since: time, elapsed: num }).optional(),
+  work: z
+    .object({
+      since: time,
+      elapsed: num,
+      goal: num.optional(),
+      alerted: z.boolean().optional(),
+    })
+    .optional(),
   mode: num.int().max(8).optional(),
   id: key,
   exercise: key,
@@ -55,7 +72,22 @@ const item = z.object({
   skip: z.boolean().optional(),
   draft: values.optional(),
 });
+const pin = z
+  .object({ pin: num.int().min(1).max(16), selected: num, approximate: num })
+  .refine((x) => {
+    const row = stack(x.pin);
+    return x.selected === row.selected && x.approximate === row.approximate;
+  });
 const log = z.object({
+  stacks: z
+    .object({
+      profile: z.literal(pinProfile),
+      source: z.literal(pinSource),
+      unit: z.literal("lb"),
+      first: pin,
+      second: pin.optional(),
+    })
+    .optional(),
   id: key,
   session: key,
   item: key,
@@ -92,15 +124,24 @@ const exercise = z.object({
   pair: z.boolean().optional(),
 });
 const schema = z.object({
+  noLunges: z.boolean().default(true),
+  exclusions: z.array(key).default([]),
+  anchorChecked: z.boolean().default(false),
+  sound: z.boolean().default(true),
+  volume: num.max(1).default(0.35),
+  countdown: z.boolean().default(false),
+  anatomical: z.boolean().default(false),
   forgeRevision: z.literal(1).optional(),
   version: z
-    .enum(["0.1.0", "0.1.1", "0.1.2", "0.1.3", "0.1.4", "0.1.5"])
+    .enum(["0.1.0", "0.1.1", "0.1.2", "0.1.3", "0.1.4", "0.1.5", "0.1.6"])
     .default("0.1.1"),
   increment: z.number().positive().default(5),
   auto: z.boolean().default(true),
   buzz: z.boolean().default(false),
   seconds: num,
-  campaign: z.enum(["forge", "original", "cable"]).default("forge"),
+  campaign: z
+    .enum(["forge", "original", "cable", "adventure"])
+    .default("forge"),
   gym: key.default("bartolo"),
   gyms: z.array(z.object({ id: key, name: key })).default([]),
   gearAliases: z.record(key, key).default({}),
@@ -120,6 +161,8 @@ const schema = z.object({
       id: key,
       name: text,
       available: z.boolean(),
+      manufacturer: text.optional(),
+      range: text.optional(),
       excluded: z.boolean().optional(),
       category: text.optional(),
       gyms: z.array(key).optional(),
@@ -149,7 +192,23 @@ const schema = z.object({
       gym: key.optional(),
       routine: key.optional(),
       cursor: key.optional(),
+      recoveries: z
+        .array(
+          z.object({
+            id: key,
+            kind: z.enum(["set", "transition", "round", "manual"]),
+            item: key,
+            planned: num,
+            extended: num,
+            started: time,
+            actual: num.optional(),
+            skipped: z.boolean().optional(),
+          }),
+        )
+        .optional(),
+      afterRest: key.optional(),
       restPaused: num.optional(),
+      resumeRecovery: z.boolean().optional(),
       notice: key.optional(),
       recoveryFrom: key.optional(),
       guided: z.boolean().optional(),
@@ -190,6 +249,7 @@ const schema = z.object({
           side: text.optional(),
         })
         .optional(),
+      stackSide: z.enum(["Left", "Right"]).optional(),
       verified: z.boolean().optional(),
       selection: num.optional(),
     }),
@@ -209,7 +269,7 @@ export function weight(v: Log["values"]) {
 }
 export function migrate(raw: unknown): Data {
   const d = schema.parse(raw);
-  const previous = !["0.1.4", "0.1.5"].includes(d.version);
+  const previous = !["0.1.4", "0.1.5", "0.1.6"].includes(d.version);
   if (["0.1.0", "0.1.1"].includes(d.version) && d.routines.length !== 7)
     throw Error("Unexpected campaign count");
   if (d.version !== "0.1.3" && previous) {
@@ -222,8 +282,9 @@ export function migrate(raw: unknown): Data {
     d.version = "0.1.4";
   }
   if (previous || !d.forgeRevision) finalizeForge(d);
-  if (d.version !== "0.1.5") installCable(d);
-  if (d.routines.length !== 21) throw Error("Incomplete campaigns");
+  if (!["0.1.5", "0.1.6"].includes(d.version)) installCable(d);
+  if (d.version !== "0.1.6") installAdventure(d);
+  if (d.routines.length !== 28) throw Error("Incomplete campaigns");
   for (const s of d.sessions)
     for (const i of s.items) {
       const draft = i.draft;
@@ -257,6 +318,7 @@ export function validate(raw: unknown) {
     ex = unique(d.exercises),
     plans = unique(d.routines);
   unique(d.sessions);
+  unique(d.sessions.flatMap((s) => s.recoveries ?? []));
   const gyms = unique(d.gyms);
   check(gyms.has(d.gym));
   for (const g of d.equipment) check(g.gyms?.every((id) => gyms.has(id)));
@@ -277,6 +339,7 @@ export function validate(raw: unknown) {
     );
     for (const i of s.items)
       if (i.replaced) check(s.items.some((x) => x.id === i.replaced));
+    if (s.afterRest) check(s.items.some((i) => i.id === s.afterRest));
     if (s.circuit)
       check(s.circuit.completed <= (s.circuit.roundIds?.length ?? 0));
   }
@@ -296,7 +359,10 @@ export function validate(raw: unknown) {
     const fields = [
       ...fieldsFor(exercise),
       ...(plank(exercise.id) ? ["duration sec", "side"] : []),
-      ...(cables[exercise.id] ? setupKeys.concat("station") : []),
+      ...(cables[exercise.id]
+        ? setupKeys.concat("station", "pin", "pin2", "selectionMode")
+        : []),
+      ...(isBand(exercise.id) ? bandKeys : []),
       ...extraFields,
       "stack selection",
       "lb",
@@ -308,6 +374,18 @@ export function validate(raw: unknown) {
         keys.every((k) => fields.includes(k)),
     );
     for (const [k, n] of Object.entries(v)) {
+      if (bandKeys.includes(k)) {
+        if (k === "color") check(bands.includes(n));
+        continue;
+      }
+      if (k === "selectionMode") {
+        check(["pin", "manual"].includes(n));
+        continue;
+      }
+      if (k === "pin" || k === "pin2") {
+        stack(+n);
+        continue;
+      }
       if (k === "station") {
         check(gear.has(n));
         continue;
@@ -352,6 +430,7 @@ export function validate(raw: unknown) {
         l.method === tracking(e) &&
           l.mode !== undefined &&
           (l.gear === e.gear ||
+            (isBand(e.id) && l.gear === bandId(l.values.color ?? "")) ||
             (!!cables[e.id] && l.gear === (d.gearAliases.dual ?? "dual"))) &&
           !!l.gym,
       );
@@ -363,6 +442,22 @@ export function validate(raw: unknown) {
     check(!l.round || ref?.s.circuit?.roundIds?.includes(l.round));
     const v = l.values;
     checkValues(e, v);
+    if (isBand(e.id))
+      check(l.mode === 8 && !!v.color && l.gear === bandId(v.color));
+    if (l.stacks || v.selectionMode === "pin")
+      check(
+        !!l.stacks &&
+          v.selectionMode === "pin" &&
+          v.unit === "lb" &&
+          l.gear === (d.gearAliases.dual ?? "dual") &&
+          l.stacks.first.pin === +v.pin &&
+          l.stacks.first.selected === +v["stack selection"] &&
+          (v.cables === "2"
+            ? l.stacks.second?.pin === +v.pin2
+            : !l.stacks.second) &&
+          !!v.attachment,
+      );
+
     if (l.actual) {
       const verified = conversion(l.gear ?? "", v);
       check(
@@ -416,6 +511,7 @@ export function validate(raw: unknown) {
         JSON.stringify([
           r.log,
           r.verified,
+          r.stackSide,
           r.performance?.unit,
           r.performance?.side,
         ]),
@@ -425,6 +521,13 @@ export function validate(raw: unknown) {
   for (const r of d.records) {
     const l = sets.get(r.log);
     check(l?.exercise === r.exercise);
+    if (r.stackSide)
+      check(
+        !!l?.stacks?.second &&
+          r.selection ===
+            (r.stackSide === "Left" ? l.stacks.first : l.stacks.second)
+              .selected,
+      );
     if (r.verified) check(!!l?.actual && r.weight === l.actual.lb / pounds);
     if (r.performance && l) {
       const perf =
@@ -457,6 +560,12 @@ export function requiredFields(e: Exercise) {
   );
 }
 export function fieldsFor(e: Exercise, i?: Entry) {
+  if (isBand(e.id))
+    return e.type === 1
+      ? ["duration sec"]
+      : e.type === 2
+        ? ["left reps", "right reps"]
+        : ["reps"];
   if (e.id === "anti") return ["duration sec", "side", "lb", "rest sec"];
   if (i?.seconds && plank(e.id))
     return lateralHold(e.id) ? ["duration sec", "side"] : ["duration sec"];

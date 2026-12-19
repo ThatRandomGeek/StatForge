@@ -155,6 +155,13 @@ export function Guide({ d, e }: { d: Data; e: Exercise }) {
   const g = guide(e);
   return (
     <Disclosure className="guide" title="Form & equipment">
+      {cables[e.id] && (
+        <>
+          <b>Start</b>
+          <Illustration e={g} initial />
+          <b>Finish</b>
+        </>
+      )}
       <Illustration e={g} />
       <p>{starting(e.id)}</p>
       <p>

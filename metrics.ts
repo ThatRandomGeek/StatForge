@@ -1,3 +1,4 @@
+import { isBand } from "./adventure";
 import { configKey } from "./cable";
 import { modes, isBall } from "./catalog";
 import { weight, type Data, type Log, type Session } from "./schema";
@@ -12,6 +13,7 @@ export const load = (l: Log) =>
       weight(l.values),
   );
 export function external(l: Log) {
+  if (isBand(l.exercise)) return null;
   const v = l.values;
   if (isBall(l.exercise) && !v.lb && !v["lb per implement"]) return null;
   if (l.mode === 4 && l.actual) return l.actual.lb;
@@ -22,6 +24,20 @@ export function external(l: Log) {
   return load(l) * (l.implements ?? 1);
 }
 export const description = (l: Log) => {
+  if (l.stacks)
+    return [l.stacks.first, l.stacks.second]
+      .filter(Boolean)
+      .map(
+        (x) =>
+          "Pin " +
+          x!.pin +
+          " · " +
+          x!.selected +
+          " lb stack · ≈ " +
+          x!.approximate +
+          " lb",
+      )
+      .join(" / ");
   if (l.mode === undefined) return "Legacy · resistance unspecified";
   const v = l.values,
     total = external(l);
