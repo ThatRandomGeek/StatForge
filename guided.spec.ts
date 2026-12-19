@@ -1,3 +1,4 @@
+import { previousWeek } from "./ui";
 import { test, expect, type Page } from "@playwright/test";
 import { button, jump } from "./ui";
 import { validate, type Data } from "./schema";
@@ -7,43 +8,12 @@ import { distance, external } from "./metrics";
 const click = (p: Page, n: string) => button(p, n).click();
 const field = (p: Page, n: string) => p.getByLabel(n, { exact: true });
 async function begin(p: Page, day = "Monday") {
-  await p.goto("/");
+  await previousWeek(p);
   await click(p, day);
   await click(p, "Start workout");
   await expect(p.locator("article")).toHaveCount(1);
 }
-async function snapshot(p: Page): Promise<Data> {
-  return p.evaluate(async () => {
-    const db = await new Promise<IDBDatabase>((resolve) => {
-      const r = indexedDB.open("statforge");
-      r.onsuccess = () => resolve(r.result);
-    });
-    return new Promise<Data>((resolve) => {
-      const r = db.transaction("state").objectStore("state").get("v1");
-      r.onsuccess = () => {
-        resolve(r.result);
-        db.close();
-      };
-    });
-  });
-}
-async function reopen(p: Page, d: Data) {
-  await p.evaluate(async (d) => {
-    const db = await new Promise<IDBDatabase>((resolve) => {
-      const r = indexedDB.open("statforge");
-      r.onsuccess = () => resolve(r.result);
-    });
-    await new Promise<void>((resolve) => {
-      const tx = db.transaction("state", "readwrite");
-      tx.objectStore("state").put(d, "v1");
-      tx.oncomplete = () => {
-        db.close();
-        resolve();
-      };
-    });
-  }, d);
-  await p.reload();
-}
+import {snapshot,reopen} from "./ui"
 test("two carry efforts, balanced sides, extra work, edit and undo", async ({
   page: p,
 }) => {
@@ -436,10 +406,11 @@ test("side plank substitution carries only remaining side targets", async ({
     label: "Modified side plank",
   });
   await expect(field(p, "Side")).toHaveValue("Right");
-  for (const side of ["Right", "Left", "Right"]) {
+  for (const [index, side] of ["Right", "Left", "Right"].entries()) {
     await field(p, "Side").selectOption(side);
     await click(p, "Log time");
-    await click(p, "Skip rest");
+    if (index < 2) await click(p, "Skip rest");
+    else await expect(button(p, "Skip rest")).toHaveCount(0);
   }
   await expect(p.locator(".exercise-top h2")).toHaveText("Cool-down");
   expect(validate(await snapshot(p)).sets).toHaveLength(4);
@@ -661,7 +632,9 @@ test("equipment corrections, six offline ball guides and both substitution scope
     .evaluateAll((els) =>
       els.forEach((el) => ((el as HTMLDetailsElement).open = true)),
     );
-  await expect(p.locator("svg[data-pose]")).toHaveCount(86);
+  await expect(p.locator('svg[data-pose][data-position="finish"]')).toHaveCount(
+    93,
+  );
   for (const id of [
     "ballcarry",
     "ballfront",
@@ -709,7 +682,7 @@ test("bodyweight preview migration preserves edited leg press and earlier workou
 import { cables, attachments, gear, profiles, conversion } from "./cable";
 import { available } from "./catalog";
 async function cableDay(p: Page, day: string) {
-  await p.goto("/");
+  await previousWeek(p);
   await click(p, day);
   await click(p, "Switch to HOIST cable week");
   await click(p, "Start workout");
@@ -733,7 +706,7 @@ test("HD1900 inventory, 24 placard guides, 12 functional alternatives and offlin
   expect(Object.keys(cables)).toHaveLength(36);
   for (const [id, c] of Object.entries(cables)) {
     expect(d.exercises.filter((e) => e.id === id)).toHaveLength(1);
-    expect(available(d, c.exercise)).toBeTruthy();
+    expect(available(d, c.exercise)).toBe(id !== "clunge");
     expect(illustrated).toContain(id);
     expect(c.attachments.every((x) => !!attachments[x])).toBeTruthy();
   }
@@ -760,7 +733,9 @@ test("HD1900 inventory, 24 placard guides, 12 functional alternatives and offlin
     .evaluateAll((els) =>
       els.forEach((el) => ((el as HTMLDetailsElement).open = true)),
     );
-  await expect(p.locator("svg[data-pose]")).toHaveCount(86);
+  await expect(p.locator('svg[data-pose][data-position="finish"]')).toHaveCount(
+    93,
+  );
   const colors = await p
     .locator("svg[data-pose]")
     .evaluateAll((els) =>
@@ -784,6 +759,7 @@ test("HD1900 unilateral row, optional setup memory, offline stack and independen
   await p.locator(".cable-setup summary").click();
   await field(p, "Position number").fill("13");
   await field(p, "Setup notes").fill("Split stance");
+  await p.getByLabel("Custom / unknown resistance").check();
   await field(p, "Stack units").selectOption("lb");
   await field(p, "stack selection").fill("16");
   await field(p, "left reps").fill("14");
@@ -842,9 +818,11 @@ test("HD1900 mixed rounds count both sides of timed holds and rows", async ({
   d.auto = false;
   await reopen(p, d);
   for (let round = 0; round < 2; round++) {
+    await p.getByLabel("Custom / unknown resistance").check();
     await field(p, "stack selection").fill("4");
     await click(p, "Log set");
     await expect(field(p, "Side")).toHaveValue("Left");
+    await p.getByLabel("Custom / unknown resistance").check();
     await field(p, "stack selection").fill("4");
     await click(p, "Log effort");
     await expect(field(p, "Side")).toHaveValue("Right");
@@ -881,6 +859,7 @@ test("HD1900 changes between machines clear loads and create separate records", 
 }) => {
   await cableDay(p, "Monday");
   await jump(p, "Cable biceps curl");
+  await p.getByLabel("Custom / unknown resistance").check();
   await field(p, "stack selection").fill("6");
   await click(p, "Log set");
   await click(p, "Skip rest");
@@ -913,7 +892,8 @@ test("HD1900 v0.1.4 upgrade preserves custom plan, legacy active session and mac
   d.version = "0.1.4";
   d.routines = d.routines.slice(0, 14);
   d.routineExercises = d.routineExercises.filter(
-    (i) => !i.routine.startsWith("forge-hd-"),
+    (i) =>
+      !i.routine.startsWith("forge-hd-") && !i.routine.startsWith("quest-"),
   );
   d.routineExercises[0].target = "custom";
   d.equipment = d.equipment.filter(

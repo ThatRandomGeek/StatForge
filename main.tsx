@@ -1,3 +1,6 @@
+import { hero as adventurer } from "./adventure";
+import { endRest } from "./recovery";
+import { useUpdates } from "./updates";
 import { configure, lateralHold } from "./bodyweight";
 import { Guided } from "./guided";
 import { prepare, pauseWork, progress } from "./completion";
@@ -117,7 +120,8 @@ function App({ d }: { d: Data }) {
     [, tick] = useState(0),
     [error, fail] = useState(false);
   const render = () => tick((t) => t + 1);
-  useDeadline(active, d.buzz);
+  const updates = useUpdates(d);
+  useDeadline(active, d, save);
   const [finished, show] = useState("");
   function save() {
     render();
@@ -132,12 +136,30 @@ function App({ d }: { d: Data }) {
     window.scrollTo(0, 0);
   }
   const exercise = (e: string) => d.exercises.find((x) => x.id === e)!;
-  const offset = d.campaign === "cable" ? 14 : d.campaign === "forge" ? 7 : 0;
+  const offset =
+    d.campaign === "adventure"
+      ? 21
+      : d.campaign === "cable"
+        ? 14
+        : d.campaign === "forge"
+          ? 7
+          : 0;
   const routine = d.routines[offset + selected];
   const template = d.routineExercises.filter((i) => i.routine === routine.id);
   const enabled = (x: Entry) =>
     !exercise(x.exercise).archived && available(d, exercise(x.exercise));
-  const plan = template.filter(enabled);
+  const plan = template.filter(
+    (i) =>
+      enabled(i) &&
+      !(
+        i.exercise === "recovery" &&
+        i.circuit &&
+        ["forge-hd-6-recovery", "forge-6-recovery"].includes(i.id) &&
+        i.count === 1 &&
+        i.target === "2"
+      ),
+  );
+
   const campaign = (
     <label>
       Campaign
@@ -149,6 +171,7 @@ function App({ d }: { d: Data }) {
           save();
         }}
       >
+        <option value="adventure">The Functional Forge · Adventurers</option>
         <option value="cable">The Functional Forge · HOIST HD1900</option>
         <option value="forge">The Functional Forge</option>
         <option value="original">Original campaign</option>
@@ -166,12 +189,12 @@ function App({ d }: { d: Data }) {
     return a;
   });
   const weekly = done.filter((s) => s.end >= +week);
-  function start() {
+  function start(extra?: string) {
     if (!active) {
       const now = Date.now();
       d.sessions.push({
         id: id(),
-        name: routine.name,
+        name: extra ? "Unscheduled activity" : routine.name,
         start: now,
         running: now,
         end: 0,
@@ -179,20 +202,22 @@ function App({ d }: { d: Data }) {
         rest: 0,
         guided: true,
         gym: d.gym,
-        routine: routine.id,
+        routine: extra ? undefined : routine.id,
         circuit:
-          routine.circuit && plan.some((i) => i.circuit)
+          !extra && routine.circuit && plan.some((i) => i.circuit)
             ? { ...routine.circuit, id: id(), roundIds: [id()] }
             : undefined,
-        items: plan.map((i) => ({
-          ...i,
-          sourceId: i.id,
-          id: id(),
-          ...(d.gym !== "bartolo" && i.estimated
-            ? { distance: undefined, estimated: false }
-            : {}),
-          round: i.circuit ? 0 : undefined,
-        })),
+        items: extra
+          ? [configure(entry(extra))]
+          : plan.map((i) => ({
+              ...i,
+              sourceId: i.id,
+              id: id(),
+              ...(d.gym !== "bartolo" && i.estimated
+                ? { distance: undefined, estimated: false }
+                : {}),
+              round: i.circuit ? 0 : undefined,
+            })),
       });
       prepare(d, d.sessions.at(-1)!);
       save();
@@ -221,6 +246,7 @@ function App({ d }: { d: Data }) {
         ". Finish early and keep all logged work?"
       : "Finish this workout and save your summary?";
     if (s.end || !confirm(warning)) return;
+    endRest(s);
     s.elapsed = elapsed(s);
     s.running = 0;
     s.end = Date.now();
@@ -316,6 +342,7 @@ function App({ d }: { d: Data }) {
                 value={i[k] ?? ""}
                 onChange={(ev) => {
                   i[k] = ev.target.value;
+                  if (k === "distance") i.estimated = false;
                   save();
                 }}
               />
@@ -526,8 +553,12 @@ function App({ d }: { d: Data }) {
         </button>
       )}
       {d.campaign === "cable" && <small>Functional Forge · HOIST HD1900</small>}
+      {adventurer(routine.id) && (
+        <small>{adventurer(routine.id)} · Adventurers</small>
+      )}
+      {routine.rest && !active && picker(start, "Start unscheduled activity")}
       {(active || !routine.rest) && (
-        <button className="gold" onClick={start}>
+        <button className="gold" onClick={() => start()}>
           <Play fill="currentColor" />
           {active ? "Return to workout" : "Start workout"}
         </button>
@@ -576,13 +607,16 @@ function App({ d }: { d: Data }) {
           <label>
             <input
               type="checkbox"
+              disabled={offset === 21}
               checked={routine.rest}
               onChange={() => {
                 routine.rest = !routine.rest;
                 save();
               }}
             />{" "}
-            {selected === 3 ? "Optional Wednesday rest" : "Rest day"}
+            {selected === 3 && offset !== 21
+              ? "Optional Wednesday rest"
+              : "Rest day"}
           </label>
         </>
       )}
@@ -592,7 +626,7 @@ function App({ d }: { d: Data }) {
         )}
       {offset >= 7 && !routine.rest && (
         <p>
-          {selected === 3
+          {selected === 3 && offset !== 21
             ? "Easy recovery · Use shorter holds, incline push-ups or rest."
             : "Moderate effort ·"}{" "}
           Leave 3–4 reps in reserve. Take extra recovery as needed.
@@ -614,7 +648,7 @@ function App({ d }: { d: Data }) {
               }),
             "+ Add exercise",
           )}
-          <button className="gold" onClick={start}>
+          <button className="gold" onClick={() => start()}>
             {active ? "Return to workout" : "Start workout"}
           </button>
         </>
@@ -682,10 +716,11 @@ function App({ d }: { d: Data }) {
               );
             })}
           </nav>
-          <small>v0.1.5</small>
+          <small>v0.1.6</small>
         </div>
       </header>
       <main>
+        {updates.notice}
         {error && (
           <button onClick={save}>
             Save failed. Tap to retry before closing.
@@ -867,6 +902,7 @@ function App({ d }: { d: Data }) {
                               ·{" "}
                             </>
                           )}
+                          {r.stackSide}{" "}
                           {r.performance
                             ? r.performance.amount +
                               " " +
@@ -899,6 +935,87 @@ function App({ d }: { d: Data }) {
             <section>
               <h2>Workout Settings</h2>
               {rest}
+              <details>
+                <summary>Gauntlet recovery &amp; rounds</summary>
+                <CircuitSettings c={d.routines[27].circuit!} save={save} />
+                <p>
+                  Only the round timer runs at a round boundary. No automatic
+                  rest before cooldown.
+                </p>
+              </details>
+              <details>
+                <summary>Exercise preferences</summary>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={d.noLunges}
+                    onChange={() => {
+                      d.noLunges = !d.noLunges;
+                      save();
+                    }}
+                  />{" "}
+                  Exclude all lunges
+                </label>
+                <p>
+                  Skip painful movements. Choose comfortable walking, mobility
+                  or rest only if suitable.
+                </p>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={d.anchorChecked}
+                    onChange={() => {
+                      d.anchorChecked = !d.anchorChecked;
+                      save();
+                    }}
+                  />{" "}
+                  I verified a safe rated band anchor at Bartolo Forte
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={d.anatomical}
+                    onChange={() => {
+                      d.anatomical = !d.anatomical;
+                      save();
+                    }}
+                  />{" "}
+                  Standard anatomy by default
+                </label>
+                <label>
+                  Exclude a movement
+                  <select
+                    value=""
+                    onChange={(ev) => {
+                      d.exclusions.push(ev.target.value);
+                      save();
+                    }}
+                  >
+                    <option disabled value="">
+                      Choose exercise
+                    </option>
+                    {d.exercises
+                      .filter((e) => !d.exclusions.includes(e.id))
+                      .map((e) => (
+                        <option key={e.id} value={e.id}>
+                          Exclude · {e.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                {d.exclusions.map((id) => (
+                  <button
+                    key={id}
+                    onClick={() => {
+                      d.exclusions = d.exclusions.filter((x) => x !== id);
+                      save();
+                    }}
+                  >
+                    Allow {exercise(id).name}
+                  </button>
+                ))}
+              </details>
+              {updates.controls}
               <p>
                 Data stays in this browser. Export before clearing site data.
               </p>

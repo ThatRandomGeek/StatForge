@@ -1,3 +1,4 @@
+import { previousWeek } from "./ui";
 import { button, jump } from "./ui";
 import { test, expect, type Page, type Locator } from "@playwright/test";
 import { readFileSync } from "node:fs";
@@ -65,7 +66,7 @@ test("resistance and safe progression", () => {
 test("survey, conditional availability, optional rest and selectable legacy campaign", async ({
   page: p,
 }) => {
-  await p.goto("/");
+  await previousWeek(p);
   await click(p, "Campaign");
   await click(p, "Wednesday");
   await p.getByLabel("Optional Wednesday rest").check();
@@ -111,7 +112,7 @@ test("circuit, carries, sled, recovery, completion and exports", async ({
   context,
 }) => {
   await p.setViewportSize({ width: 320, height: 680 });
-  await p.goto("/");
+  await previousWeek(p);
   await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await click(p, "Saturday");
   await click(p, "Start workout");
@@ -148,7 +149,6 @@ test("circuit, carries, sled, recovery, completion and exports", async ({
     "Medicine ball bear-hug carry",
     "Push-up",
     "Front plank",
-    "Recovery interval",
   ])
     await click(card(p, name), "Skip");
 
@@ -160,6 +160,7 @@ test("circuit, carries, sled, recovery, completion and exports", async ({
   await field(sled, "duration sec").fill("25");
   await field(sled, "trips").fill("1");
   await click(sled, "Log effort");
+  await click(p, "Skip rest");
   for (const name of [
     "Farmer’s carry",
     "Low step-ups",
@@ -167,7 +168,6 @@ test("circuit, carries, sled, recovery, completion and exports", async ({
     "Medicine ball bear-hug carry",
     "Push-up",
     "Front plank",
-    "Recovery interval",
   ])
     await click(card(p, name), "Skip");
 
@@ -194,7 +194,7 @@ test("circuit, carries, sled, recovery, completion and exports", async ({
 test("v0.1.1 backup keeps records, custom settings and original plan", async ({
   page: p,
 }) => {
-  await p.goto("/");
+  await previousWeek(p);
   const d = JSON.parse(await download(p));
   d.version = "0.1.1";
   d.increment = 2.5;
@@ -202,7 +202,8 @@ test("v0.1.1 backup keeps records, custom settings and original plan", async ({
   d.routines = d.routines.slice(0, 7);
   d.routines[0].name = "Saved Sunday";
   d.routineExercises = d.routineExercises.filter(
-    (r: { routine: string }) => !r.routine.startsWith("forge-"),
+    (r: { routine: string }) =>
+      !r.routine.startsWith("forge-") && !r.routine.startsWith("quest-"),
   );
   d.exercises = d.exercises.slice(0, 22);
   d.equipment = d.equipment.slice(0, 5);
@@ -246,12 +247,12 @@ test("v0.1.1 backup keeps records, custom settings and original plan", async ({
   ])
     expect(migrated[k]).toEqual(d[k]);
   expect(migrated.routines[0].name).toBe("Saved Sunday");
-  expect(migrated.routines).toHaveLength(21);
+  expect(migrated.routines).toHaveLength(28);
 });
 test("work intervals and a unilateral carry preserve units and IDs", async ({
   page: p,
 }) => {
-  await p.goto("/");
+  await previousWeek(p);
   await click(p, "Monday");
   await click(p, "Start workout");
   await jump(p, "Suitcase carry");
@@ -286,7 +287,7 @@ test("equipment photo can be compressed, replaced and removed offline", async ({
   page: p,
   context,
 }) => {
-  await p.goto("/");
+  await previousWeek(p);
   await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await click(p, "Settings");
   const ball = p
@@ -308,7 +309,7 @@ test("equipment photo can be compressed, replaced and removed offline", async ({
 test("single dumbbell, paired press and stack selections are separate in history", async ({
   page: p,
 }) => {
-  await p.goto("/");
+  await previousWeek(p);
   await click(p, "Sunday");
   await click(p, "Start workout");
   await click(p, "Skip");
@@ -330,6 +331,7 @@ test("single dumbbell, paired press and stack selections are separate in history
   await expect(extension.getByText(/20 lb combined/)).toBeVisible();
   await jump(p, "Cable chest fly");
   const fly = card(p, "Cable chest fly");
+  await p.getByLabel("Custom / unknown resistance").check();
   await field(fly, "reps").fill("15");
   await field(fly, "stack selection").fill("7");
   await click(fly, "Log set");

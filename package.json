@@ -1,12 +1,12 @@
 {
   "name": "statforge",
   "private": true,
-  "version": "0.1.5",
+  "version": "0.1.6",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
-    "lint": "eslint *.tsx data.ts schema.ts navigation.ts catalog.ts metadata.ts metrics.ts completion.ts bodyweight.ts cable.ts",
+    "build": "tsc && vite build && node build-sw.mjs",
+    "lint": "eslint *.tsx data.ts schema.ts navigation.ts catalog.ts metadata.ts metrics.ts completion.ts bodyweight.ts cable.ts adventure.ts recovery.ts",
     "test": "npm run build && playwright test"
   },
   "dependencies": {
@@ -26,7 +26,6 @@
     "prettier": "^3.10.2",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.75.0",
-    "vite": "^8.4.2",
-    "vite-plugin-pwa": "^2.0.0"
+    "vite": "^8.4.2"
   }
 }

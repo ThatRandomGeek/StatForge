@@ -62,3 +62,9 @@ The installer appends seven forge-hd routines with independent IDs and circuit s
 The values map on drafts and logs holds station, attachment, pulley, position, setup, cables, unit and stack selection. CSV includes these in the logged values column. Comparison uses the actual gym, station, exercise, configuration and side. Each log can support a selection record plus distinct performance records for each side. Performance comparisons include the selected stack value. Earlier logs have no inferred setup.
 
 The local conversion registry in cable.ts is empty. Add only verified machine, cable-count and unit profiles with a source and an exact lookup from selected value to total external pounds. A future verified log stores actual.lb and actual.source. Never interpolate, assume a ratio or revise historical selections. Imported actual loads must match an approved profile. There is no remote synchronization.
+
+### Adventurers in 0.1.6
+
+The local schema adds seven quest routines alongside the previous 21. Keep historical session snapshots intact. Recovery rows use their own ID, parent session and item, kind, start time, planned seconds, extensions, actual seconds and skip flag. A pending timer has no actual duration yet. Preserve the deferred cursor and paused milliseconds. Do not count recovery as exercise.
+
+For chart-based sets retain stacks.first and optional stacks.second independently with pin, selected and approximate pounds, profile version, units and source. Keep attachment, cable count, side and pulley metadata with the effort. Chart estimates stay separate from verified total loads. Preserve index values verbatim. Band logs reference the specific color equipment ID. Settings include audio preferences, exclusions and anchor confirmation. No remote writes are enabled.

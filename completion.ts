@@ -1,3 +1,4 @@
+import { recovery } from "./recovery";
 import { lateralHold } from "./bodyweight";
 import type { Data, Entry, Log, Session } from "./schema";
 import { tracking } from "./catalog";
@@ -118,11 +119,8 @@ export function adjacent(d: Data, s: Session, i: Entry) {
 export function advance(d: Data, s: Session, i: Entry, logged: boolean) {
   const next = adjacent(d, s, i);
   recount(d, s);
-  const boundary = i.circuit && i.round !== next?.round;
-  if (boundary && logged && d.auto && s.circuit)
-    s.rest = Date.now() + 1000 * s.circuit.roundRest;
   s.cursor = next?.id ?? "review";
-  s.recoveryFrom = logged && next && s.rest > Date.now() ? i.id : undefined;
+  if (logged) recovery(d, s, i, next);
   s.notice = i.id;
 }
 export function pauseWork(i: Entry) {

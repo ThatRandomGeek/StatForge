@@ -1,3 +1,4 @@
+import { excluded, isBand, bandId, bands } from "./adventure";
 import { cables, ready, stations } from "./cable";
 import type { Data, Exercise, Entry } from "./schema";
 export const inventory: Record<string, string> = {
@@ -543,6 +544,12 @@ const extra: Record<string, string[]> = {
 };
 export const requirements = (e: Exercise) => [e.gear, ...(extra[e.id] ?? [])];
 export function available(d: Data, e: Exercise) {
+  if (excluded(d, e)) return false;
+  if (isBand(e.id))
+    return (
+      (e.id !== "loop-row" || (d.anchorChecked && d.gym === "bartolo")) &&
+      bands.some((color) => ready(d, bandId(color)))
+    );
   const c = cables[e.id];
   if (c)
     return (
@@ -579,6 +586,8 @@ export const tracking = (e: Exercise) =>
   e.method ??
   (e.type >= 3 ? 6 : e.type === 1 ? 5 : resistance(e) === 5 ? 4 : 0);
 export function safety(e: Exercise) {
+  if (isBand(e.id))
+    return "Inspect for tears, avoid sharp edges and keep the loop out of your face. Only use a secure rated anchor for rows.";
   if (cables[e.id])
     return (
       (cables[e.id].attachments.includes("ankle")

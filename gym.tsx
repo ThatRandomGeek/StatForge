@@ -1,3 +1,4 @@
+import { isBand } from "./adventure";
 import { cables, attachments, ready, gear as lookup } from "./cable";
 import { body, lateralHold } from "./bodyweight";
 import { useState } from "react";
@@ -165,6 +166,32 @@ export function Gym({ d, save }: Props) {
             </>
           }
         >
+          {isBand(g.id) && (
+            <>
+              <p>Long-loop band · color does not identify tension.</p>
+              <label>
+                Band manufacturer
+                <input
+                  value={g.manufacturer ?? ""}
+                  onChange={(ev) => {
+                    g.manufacturer = ev.target.value;
+                    save();
+                  }}
+                />
+              </label>
+              <label>
+                Verified range with units
+                <input
+                  value={g.range ?? ""}
+                  placeholder="Unknown"
+                  onChange={(ev) => {
+                    g.range = ev.target.value;
+                    save();
+                  }}
+                />
+              </label>
+            </>
+          )}
           <label>
             Equipment name
             <input
@@ -242,7 +269,13 @@ export function Guidance({ d, e }: { d: Props["d"]; e: Exercise }) {
       </p>
       {cable && (
         <p>
-          {cable.height} · {cable.start}
+          {cable.height} · {cable.pair ? "Two cables" : "One cable"} ·{" "}
+          {cable.start}{" "}
+          {["clat", "vlat"].includes(e.id)
+            ? "Sit upright with knees soft."
+            : cable.attachments.includes("ankle")
+              ? "Keep the support foot planted and knee soft."
+              : "Plant feet about hip-width or use a stable split stance."}
           <br />
           {cable.attachments
             .map(

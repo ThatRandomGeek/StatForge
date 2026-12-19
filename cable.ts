@@ -91,7 +91,38 @@ function add(
     },
     attachments: kit.split(" "),
     height,
-    start,
+    start:
+      start +
+      " " +
+      (["glutekick", "donkey", "ccurl", "abduct", "adduct"].includes(id)
+        ? "Plant the supporting foot with a soft knee. Keep hips level."
+        : ["clat", "vlat"].includes(id)
+          ? "Stay seated with both heels supported."
+          : [
+                "cpress",
+                "fly",
+                "cext",
+                "frontdel",
+                "onepress",
+                "cshoulder",
+                "face",
+                "onerow",
+                "vrow",
+                "triceps",
+              ].includes(id)
+            ? "Stagger your feet and brace without leaning into the rep."
+            : id === "clunge"
+              ? "Keep feet on separate tracks. Skip if uncomfortable."
+              : [
+                    "hack",
+                    "csquat",
+                    "through",
+                    "cdead",
+                    "morning",
+                    "bent",
+                  ].includes(id)
+                ? "Set feet about shoulder-width apart and keep heels grounded."
+                : "Plant feet about hip-width apart with soft knees."),
     pattern,
     pair: style === "pair",
   };
@@ -700,6 +731,14 @@ export function cableBests(l: Log) {
 export function configKey(l: Log) {
   const v = l.values;
   return v.attachment
-    ? [v.attachment, v.pulley, v.position || "", v.unit, v.cables, v.side]
+    ? [
+        v.attachment,
+        v.pulley,
+        v.position || "",
+        v.unit,
+        v.cables,
+        v.side,
+        ...(l.stacks ? [l.stacks.profile] : []),
+      ]
     : [];
 }

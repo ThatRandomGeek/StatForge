@@ -91,7 +91,7 @@ const seed = {
   cardio: [],
   measurements: [],
   records: [],
-  seconds: 90,
+  seconds: 60,
 };
 export interface StorageAdapter {
   load(): Promise<Data>;
@@ -112,8 +112,12 @@ export const local: StorageAdapter = {
   },
   async save(data) {
     stamp(data);
-    const snapshot = structuredClone(data);
-    await (await database).put("state", snapshot, "v1");
+    const db = await database;
+    const tx = db.transaction("state", "readwrite");
+    // IDB clones synchronously. Request commit before a reload can close this page.
+    const write = tx.store.put(data, "v1");
+    tx.commit?.();
+    await Promise.all([write, tx.done]);
   },
 };
 export function download(d: Data, json: boolean) {
@@ -165,6 +169,22 @@ export function download(d: Data, json: boolean) {
       String(s.circuit?.completed ?? ""),
       s.notes ?? "",
     ]);
+    for (const r of s.recoveries ?? [])
+      if (r.actual !== undefined)
+        rows.push([
+          ...prefix,
+          "Rest · " + r.kind,
+          r.id,
+          "planned sec=" +
+            r.planned +
+            " | extended sec=" +
+            r.extended +
+            " | actual sec=" +
+            r.actual +
+            " | skipped=" +
+            r.skipped,
+          ...Array(15).fill(""),
+        ]);
     for (const l of [...d.sets, ...d.cardio].filter(
       (l) => l.session === s.id,
     )) {
@@ -175,7 +195,7 @@ export function download(d: Data, json: boolean) {
         l.id,
         Object.entries(l.values)
           .map(([k, v]) => k + "=" + v)
-          .join(" | "),
+          .join(" | ") + (l.stacks ? " | " + JSON.stringify(l.stacks) : ""),
         d.equipment.find((g) => g.id === (l.gear ?? e.gear))!.name,
         e.id,
         l.gear ?? e.gear,

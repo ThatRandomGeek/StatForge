@@ -1,3 +1,4 @@
+import { previousWeek } from "./ui";
 import { button } from "./ui";
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
@@ -9,8 +10,8 @@ async function backup(p: Page) {
   return JSON.parse(readFileSync(await (await file).path(), "utf8"));
 }
 test.beforeEach(async ({ page: p }) => {
-  await p.goto("/");
-  await p.getByText("v0.1.5").waitFor();
+  await previousWeek(p);
+  await p.getByText("v0.1.6").waitFor();
 });
 test("quick sets, edits, timer recovery and summary", async ({ page: p }) => {
   await p.setViewportSize({ width: 320, height: 660 });
@@ -31,10 +32,10 @@ test("quick sets, edits, timer recovery and summary", async ({ page: p }) => {
   await click(p, "Log set");
   await expect(press.getByLabel("reps", { exact: true })).toHaveValue("8");
   await click(p, "+30s");
-  await expect(p.getByText(/Rest 1\d\ds/)).toBeVisible();
+  await expect(p.getByText(/Rest (90|8\d)s/)).toBeVisible();
   await p.clock.setFixedTime(new Date(Date.now() + 60000));
   await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-  await expect(p.getByText(/Rest [45]\ds|Rest 60s/)).toBeVisible();
+  await expect(p.getByText(/Rest [23]\ds/)).toBeVisible();
   await click(p, "Skip rest");
   await click(p, "Log set");
   await click(p, "Skip rest");
@@ -64,7 +65,7 @@ test("quick sets, edits, timer recovery and summary", async ({ page: p }) => {
   await p.getByLabel("Workout notes").fill("Test session");
   await p.reload();
   await click(p, "History");
-  await p.locator("summary").click();
+  await p.locator("summary").first().click();
   await expect(p.getByLabel("Workout notes")).toHaveValue("Test session");
   await click(p, "Edit set");
   await click(p, "Decrease lb per dumbbell");
@@ -108,7 +109,7 @@ test("measurement history and guarded restore", async ({ page: p }) => {
   await expect(p.getByText(/161 lb .*\+1 since first/)).toBeVisible();
   await click(p, "Settings");
   const data = await backup(p);
-  expect(data.version).toBe("0.1.5");
+  expect(data.version).toBe("0.1.6");
   const upload = (raw: unknown) =>
     p.getByLabel("Restore JSON backup").setInputFiles({
       name: "backup.json",
@@ -144,7 +145,8 @@ test("migrate unversioned v0.1.0 IndexedDB including active drafts and kg histor
   for (const k of ["version", "increment", "auto", "buzz"]) delete d[k];
   d.routines = d.routines.slice(0, 7);
   d.routineExercises = d.routineExercises.filter(
-    (r: { routine: string }) => !r.routine.startsWith("forge-"),
+    (r: { routine: string }) =>
+      !r.routine.startsWith("forge-") && !r.routine.startsWith("quest-"),
   );
   d.equipment = d.equipment.slice(0, 5);
   d.exercises = d.exercises.slice(0, 22);

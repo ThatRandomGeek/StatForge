@@ -52,6 +52,22 @@ export function Summary({
   return (
     <div className="report">
       <h2>Workout Summary</h2>
+      {!!s.recoveries?.length && (
+        <details>
+          <summary>
+            Recovery ·{" "}
+            {Math.round(s.recoveries.reduce((a, r) => a + (r.actual ?? 0), 0))}s
+            elapsed
+          </summary>
+          {s.recoveries.map((r) => (
+            <p key={r.id}>
+              {r.kind} · {r.planned}s planned · +{r.extended}s ·{" "}
+              {r.actual === undefined ? "running" : r.actual + "s actual"}{" "}
+              {r.skipped ? "· skipped" : ""}
+            </p>
+          ))}
+        </details>
+      )}
       {s.circuit && (
         <p>
           {s.circuit.completed} of {s.circuit.target} rounds complete
@@ -110,7 +126,8 @@ export function Summary({
                 " " +
                 round(r.selection ?? r.weight * pounds) +
                 (!r.verified && d.sets.find((l) => l.id === r.log)?.mode === 4
-                  ? " stack selection"
+                  ? " stack selection" +
+                    (r.stackSide ? " · " + r.stackSide : "")
                   : " lb"),
           )
           .join(", ") || "None"}

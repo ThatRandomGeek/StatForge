@@ -695,7 +695,7 @@ progress::-webkit-progress-value {
 }
 .exercise-top {
   display: grid;
-  grid-template-columns: clamp(104px, 31vw, 160px) 1fr;
+  grid-template-columns: clamp(104px, 31vw, 160px) minmax(0,1fr);
   gap: 14px;
   align-items: center;
 }
@@ -719,6 +719,8 @@ progress::-webkit-progress-value {
   margin: 5px 0;
 }
 .exercise-top small {
+  white-space: normal;
+  overflow-wrap: anywhere;
   letter-spacing: 1px;
   text-transform: uppercase;
   font-size: 10px;
@@ -973,3 +975,10 @@ svg.anatomy {
     position: static;
   }
 }
+.pin{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:5px;align-items:center;text-align:center;border:1px solid var(--border);border-radius:12px;padding:6px}
+.pin input[type=range]{display:block;width:100%;accent-color:#efbd6c;padding:0;margin:0;height:38px;min-height:38px}
+.pin strong{font-size:18px;color:#f6cf88}
+.pin button{font-size:25px;padding:0;min-height:52px}
+.pin small{grid-column:1/-1;font-size:14px}
+.cable-tip{font-size:.88rem;line-height:1.35;margin:6px 0}
+small.wrap,main small[role=status],.hero small,.pin small{white-space:normal;overflow-wrap:anywhere}
