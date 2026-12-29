@@ -39,6 +39,7 @@ export function recovery(d: Data, s: Session, i: Entry, next?: Entry) {
     !d.auto ||
     !next ||
     next.exercise === "7" ||
+    (next.circuit && !i.circuit) ||
     i.exercise === "recovery" ||
     next.exercise === "recovery" ||
     i.exercise === "0"

@@ -345,6 +345,7 @@ export function Logger({
     if (k.includes("reps")) defaults[k] = i.target.match(/\d+/)?.[0] ?? "";
   if (i.seconds)
     defaults["duration sec"] = i.target.match(/[0-9.]+/)?.[0] ?? "";
+  else if (e.id === "7" && i.target === "5–10") defaults.min = "5";
   else if (timed && !isNaN(+i.target)) defaults.min = i.target;
   if ((sled || carry) && fields.includes("ft per trip")) {
     if (!comparable && carry && s.gym === "bartolo")

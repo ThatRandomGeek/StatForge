@@ -624,7 +624,36 @@ export function Guided({
                     )
                     .sort((a, b) => {
                       if (picking !== "Substitute") return 0;
+                      const preference = (x: typeof a) => {
+                        if (!s.routine?.startsWith("quest-v7-")) return 0;
+                        const area = g?.primary ?? "";
+                        if (
+                          ["Quads", "Hamstrings", "Glutes", "Calves"].includes(
+                            area,
+                          )
+                        )
+                          return (
+                            Number(
+                              ["legext", "legcurl", "push", "dbcalf"].includes(
+                                x.id,
+                              ),
+                            ) * 2
+                          );
+                        if (guide(x).primary !== area) return 0;
+                        if (["Biceps", "Triceps"].includes(area))
+                          return Number(!!cables[x.id]);
+                        if (area === "Back")
+                          return Number(
+                            !!cables[x.id] || ["lat", "row"].includes(x.gear),
+                          );
+                        if (area === "Core")
+                          return Number(!!cables[x.id] || x.gear === "0");
+                        if (["Chest", "Shoulders"].includes(area))
+                          return Number(!!cables[x.id] || x.gear === "1");
+                        return 0;
+                      };
                       const score = (x: typeof a) =>
+                        preference(x) +
                         Number(guide(x).primary === g?.primary) * 5 +
                         Number(
                           !!cables[x.id] &&

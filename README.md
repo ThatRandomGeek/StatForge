@@ -1,4 +1,6 @@
-# StatForge v0.1.6
+# StatForge v0.1.7
+
+[Three-set week, timing assumptions and upgrade notes](CHANGELOG.md)
 
 [Adventurer week, illustrated guide, recovery and PWA updates](docs/v016/README.md)
 
@@ -26,7 +28,7 @@ Train copies the plan and shows one exercise at a time. Tap the diagram for setu
 
 A paired dumbbell press counts two implements, the overhead triceps extension one. Machine selections and assistance stay out of known-load volume. Plate-only volume uses added plates and excludes unknown base resistance. Personal records are grouped by gym, exercise, equipment, resistance method and implement count. Historic logs retain the original source values. Use History to review the summary, notes or set corrections.
 
-The sled lane defaults to an estimated 30 ft in Bartolo Forte. Enter actual feet per trip and clear Estimated lane length when measured. Leave an unknown empty sled blank. Loaded carries default to 60 ft per trip, down and back along the estimated 30 ft lane. Select One way for 30 ft or edit Feet / trip. Check the live total and the prefilled values from the last comparable effort. Each exercise remembers its own distance. Log each suitcase side separately. Two combined efforts mean one left and one right. Enable Target per side in Campaign for two on each side. Distance is trip length × trips, independent of implement count. Longest carry means greatest total distance in one effort. Conditioning minutes use logged effort duration and complete work/recovery intervals. Cardio uses minutes and kilometres.
+The sled lane defaults to an estimated 30 ft in Bartolo Forte. Enter actual feet per trip and clear Estimated lane length when measured. Leave an unknown empty sled blank. Loaded carries default to 60 ft per trip, down and back along the estimated 30 ft lane. Select One way for 30 ft or edit Feet / trip. Check the live total and the prefilled values from the last comparable effort. Each exercise remembers its own distance. Log each suitcase side separately. Monday prescribes three efforts on each side. With Target per side disabled, a two-effort target means one left and one right. Distance is trip length × trips, independent of implement count. Longest carry means greatest total distance in one effort. Conditioning minutes use logged effort duration and complete work/recovery intervals. Cardio uses minutes and kilometres.
 
 Saturday starts with three comfortable circuit rounds. The app advances through the scheduled stations in each round. Skipped stations let you continue. Only rounds with every station completed count. Extra rounds are optional. Pause and resume from Train. Use Start work for an optional stopwatch. Stop copies the time into the form for review. Log explicitly. Rest uses a saved absolute deadline. Pause, extend or skip it as needed. Optional foreground vibration depends on browser support and does not promise background delivery.
 
@@ -48,6 +50,6 @@ The app upgrades the existing IndexedDB state in place, retaining IDs, kilogram 
 
 Use one tab at a time. Clearing browser data, eviction or switching origins can make local history unavailable. Before an upgrade or restore, use **Settings → Export JSON**. The versioned backup includes notes, measurements, drafts and images. Keep it private. CSV is for completed workout analysis.
 
-**Restore JSON backup** accepts the original unversioned v0.1.0 export and v0.1.1, v0.1.2, v0.1.3, v0.1.4, v0.1.5 or v0.1.6 JSON. Check the record counts before confirming. Restore replaces the entire local snapshot in one IndexedDB transaction and reloads the app. Invalid references, duplicate IDs and unsupported versions are rejected. Repeated restores replace the same data without appending copies.
+**Restore JSON backup** accepts the original unversioned v0.1.0 export and v0.1.1, v0.1.2, v0.1.3, v0.1.4, v0.1.5, v0.1.6 or v0.1.7 JSON. Check the record counts before confirming. Restore replaces the entire local snapshot in one IndexedDB transaction and reloads the app. Invalid references, duplicate IDs and unsupported versions are rejected. Repeated restores replace the same data without appending copies.
 
 The free Netlify configuration is unchanged. SF-BUG-001 reserves space for detected external fixed Netlify badges and iPhone safe areas. Verify the real branding overlay and physical phone behavior on an approved preview.

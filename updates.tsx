@@ -106,7 +106,7 @@ export function useUpdates(d: Data) {
     controls: (
       <>
         <p aria-live="polite">
-          v0.1.6 ·{" "}
+          v0.1.7 ·{" "}
           {waiting && active ? "Update deferred until workout ends" : status}
         </p>
         {waiting ? (

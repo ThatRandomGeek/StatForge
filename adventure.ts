@@ -10,7 +10,7 @@ export const party = [
   "Human Monk",
 ];
 export function hero(routine?: string) {
-  return routine?.startsWith("quest-") ? party[Number(routine.slice(6))] : "";
+  return routine?.startsWith("quest-") ? party[Number(routine.slice(-1))] : "";
 }
 export const bands = ["Green", "Blue", "Red"];
 export const bandId = (color: string) => "loop-" + color.toLowerCase();
@@ -118,65 +118,7 @@ export function installAdventure(d: Data) {
         alternative: "Unloaded comfortable movement or rest",
       });
   }
-  if (d.routines.length === 21) {
-    week.forEach((day, n) => {
-      const routine = "quest-" + n;
-      d.routines.push({
-        id: routine,
-        minutes: day ? 60 : 0,
-        name: day
-          ? [
-              "",
-              "The Iron Caravan",
-              "The Siege Engine",
-              "The Pathfinder",
-              "",
-              "The Battle Forge",
-              "The Gauntlet",
-            ][n]
-          : "Rest day",
-        rest: !day,
-        circuit:
-          n === 6
-            ? {
-                target: 3,
-                id: "quest-rounds",
-                completed: 0,
-                between: 15,
-                roundRest: 60,
-              }
-            : undefined,
-      });
-      if (day)
-        for (const spec of day.split(" ")) {
-          const [exercise, count = "2", target = "12–15", optional] =
-            spec.split(":");
-          d.routineExercises.push({
-            ...configure({
-              id: routine + "-" + exercise,
-              exercise,
-              count: +count,
-              target,
-            }),
-            routine,
-            circuit: n === 6 && !["0", "7"].includes(exercise),
-            optional: !!optional,
-            distance:
-              exercise === "push"
-                ? "30"
-                : ["farmer", "suitcase", "ballcarry"].includes(exercise)
-                  ? "60"
-                  : undefined,
-            estimated: ["push", "farmer", "suitcase", "ballcarry"].includes(
-              exercise,
-            ),
-            duration: ["farmer", "suitcase", "ballcarry"].includes(exercise)
-              ? "20"
-              : undefined,
-          });
-        }
-    });
-  }
+  if (d.routines.length === 21) appendWeek(d, week, "quest-");
   if (d.campaign !== "original") d.campaign = "adventure";
   d.version = "0.1.6";
 }
@@ -212,3 +154,102 @@ export const bandKeys = [
   "manufacturer",
   "range",
 ];
+
+function appendWeek(d: Data, week: string[], prefix: string) {
+  week.forEach((day, n) => {
+    const routine = prefix + n;
+    d.routines.push({
+      id: routine,
+      minutes: day ? 60 : 0,
+      name: day
+        ? [
+            "",
+            "The Iron Caravan",
+            "The Siege Engine",
+            "The Pathfinder",
+            "",
+            "The Battle Forge",
+            "The Gauntlet",
+          ][n]
+        : "Rest day",
+      rest: !day,
+      circuit:
+        n === 6
+          ? {
+              target: 3,
+              id: prefix + "rounds",
+              completed: 0,
+              between: 15,
+              roundRest: 60,
+            }
+          : undefined,
+    });
+    if (day)
+      for (const spec of day.split(" ")) {
+        const [exercise, count = "2", target = "12–15", optional] =
+          spec.split(":");
+        d.routineExercises.push({
+          ...configure({
+            id: routine + "-" + exercise,
+            exercise,
+            count: +count,
+            target,
+          }),
+          routine,
+          circuit: n === 6 && !["0", "7"].includes(exercise),
+          optional: !!optional,
+          perSide:
+            exercise === "suitcase" && prefix === "quest-v7-"
+              ? true
+              : undefined,
+          distance:
+            exercise === "push"
+              ? "30"
+              : ["farmer", "suitcase", "ballcarry"].includes(exercise)
+                ? "60"
+                : undefined,
+          estimated:
+            !(prefix === "quest-v7-" && n === 2) &&
+            ["push", "farmer", "suitcase", "ballcarry"].includes(exercise),
+          duration: ["farmer", "suitcase", "ballcarry"].includes(exercise)
+            ? "20"
+            : undefined,
+        });
+      }
+  });
+}
+
+// Versioned defaults leave older targets, edits and session references intact.
+export function installRefinement(d: Data) {
+  if (!d.exercises.some((e) => e.id === "dbcalf"))
+    d.exercises.push({
+      id: "dbcalf",
+      name: "Standing dumbbell calf raise",
+      gear: "1",
+      pair: true,
+      type: 0,
+      mode: 0,
+      method: 0,
+      category: "Strength",
+      primary: "Calves",
+      secondary: "Grip",
+      cue: "On a level floor, raise both heels slowly. Pause on the balls of your feet and lower with control. Start unloaded if balance is uncertain.",
+      mistake: "Bouncing or rolling your ankles outward.",
+      alternative: "Unloaded calf raise",
+    });
+  if (d.routines.length === 28)
+    appendWeek(
+      d,
+      [
+        "",
+        "0:1:5 clat:3 onerow:3 cablecurl:3 face:3 farmer:2:easy suitcase:3:easy situp:3 side-full:3 7:1:5",
+        "0:1:5 push:3:light legcurl:3 legext:3 dbcalf:3 farmer:3:easy 12:3 7:1:5–10",
+        "0:1:5 cpress:3 fly:3 triceps:3 pallof:3 chop:3 15:3 situp:3 18:1:10 7:1:5",
+        "",
+        "0:1:5 cshoulder:3 onepress:3 lateral:3 face:3 15:3 situp:3 farmer:1:easy ballcarry:1:easy 7:1:5",
+        week[6],
+      ],
+      "quest-v7-",
+    );
+  d.version = "0.1.7";
+}

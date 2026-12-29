@@ -633,7 +633,7 @@ test("equipment corrections, six offline ball guides and both substitution scope
       els.forEach((el) => ((el as HTMLDetailsElement).open = true)),
     );
   await expect(p.locator('svg[data-pose][data-position="finish"]')).toHaveCount(
-    93,
+    94,
   );
   for (const id of [
     "ballcarry",
@@ -734,7 +734,7 @@ test("HD1900 inventory, 24 placard guides, 12 functional alternatives and offlin
       els.forEach((el) => ((el as HTMLDetailsElement).open = true)),
     );
   await expect(p.locator('svg[data-pose][data-position="finish"]')).toHaveCount(
-    93,
+    94,
   );
   const colors = await p
     .locator("svg[data-pose]")

@@ -1,3 +1,20 @@
+# StatForge v0.1.7 · Workout Refinement
+
+- SF-ENH-058 raises strength work to three sets. Enter both rep counts for unilateral rows and presses. Log side planks and Monday suitcase carries three times on each side. Resistance stays editable and uses comparable history only.
+- SF-ENH-059–060 replace belt squats, pull-throughs and cable curls for legs in the new week. Tuesday has five minutes of treadmill walking, three sled efforts at 30 ft per trip, lying leg curls, leg extensions and standing dumbbell calf raises at 3 × 12–15 each, three farmer’s carries at 60 ft per trip, three 20–30 second planks and a 5–10 minute cooldown. The new calf diagram uses original local SVG geometry. The previous exercises remain available in the library.
+- SF-ENH-061 favors dedicated leg machines and sleds, upper-body cables, dumbbells, back machines and core work appropriate to the selected area. HOIST pin values stay separate from dedicated machine selections.
+- SF-ENH-062 keeps Sunday and Thursday free. Friday drops the overlapping optional Jammer press. Saturday retains seven stations, one effort each for three rounds with 15-second transitions and 60-second round breaks. No automatic recovery before the circuit or cooldown.
+
+## Planning for about an hour
+
+These are planning estimates. A working effort may take 30–60 seconds including both arms for paired entries. Allow 60 seconds of ordinary recovery and time to change equipment. Monday has 29 entries including separate sides, so expect roughly 60–75 minutes with 10 minutes of warm-up and cooldown. To keep to an hour on busy days, shorten accessory work or finish early. Tuesday has 18 efforts and extra sled setup time. Wednesday has 21 working sets plus 10 minutes of cardio. Friday has 18 sets plus two carry efforts. Saturday has 21 stations and 6½ minutes of programmed recovery. Shorter sessions are fine. Keep 3–4 reps in reserve and take extra recovery as needed.
+
+## Upgrade and verification
+
+The v0.1.7 migration adds a new seven-day template alongside the existing 28 routines. The Adventurers selection opens the revised week for future starts. Choose **Adventurers · v0.1.6** in Campaign to use the previous week including custom edits. Other campaign selections stay unchanged. Earlier workouts, logs, active timers and drafts keep their original IDs and targets. JSON restores follow the same migration path. No manual import is needed.
+
+Run npm ci, npm run lint and npm test with Chromium. For an offline upgrade check, run node verification/upgrade.mjs /path/to/v016/dist after building. Use a clean profile on the preview origin, which has its own local storage. No deployment configuration changes are required by the app.
+
 # StatForge v0.1.6
 
 [Adventurer week, artwork provenance, update behavior and manual checks](docs/v016/README.md)

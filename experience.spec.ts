@@ -11,7 +11,7 @@ async function backup(p: Page) {
 }
 test.beforeEach(async ({ page: p }) => {
   await previousWeek(p);
-  await p.getByText("v0.1.6").waitFor();
+  await p.getByText("v0.1.7").waitFor();
 });
 test("quick sets, edits, timer recovery and summary", async ({ page: p }) => {
   await p.setViewportSize({ width: 320, height: 660 });
@@ -109,7 +109,7 @@ test("measurement history and guarded restore", async ({ page: p }) => {
   await expect(p.getByText(/161 lb .*\+1 since first/)).toBeVisible();
   await click(p, "Settings");
   const data = await backup(p);
-  expect(data.version).toBe("0.1.6");
+  expect(data.version).toBe("0.1.7");
   const upload = (raw: unknown) =>
     p.getByLabel("Restore JSON backup").setInputFiles({
       name: "backup.json",

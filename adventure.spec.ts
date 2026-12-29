@@ -82,7 +82,14 @@ for (const [width, day, name] of [
     "adventurer guide and offline setup " + width,
     async ({ page: p, context }) => {
       await p.setViewportSize({ width, height: 790 });
-      await begin(p, day);
+      if (width === 390) {
+        await p.goto("/");
+        await click(p, "Campaign");
+        await field(p, "Select campaign").selectOption("classic");
+        await click(p, "Home");
+        await click(p, "Tuesday");
+        await click(p, "Start workout");
+      } else await begin(p, day);
       await jump(p, name);
       await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
       await context.setOffline(true);
@@ -192,7 +199,13 @@ test("Gauntlet full three rounds with transition, round only, zero and direct co
 test("bands require safe row anchor, preserve setup and never imply calibrated weight", async ({
   page: p,
 }) => {
-  await begin(p, "Tuesday");
+  await p.goto("/");
+  await click(p, "Campaign");
+  await field(p, "Select campaign").selectOption("classic");
+  await click(p, "Home");
+  await click(p, "Tuesday");
+  await click(p, "Start workout");
+  await p.locator("article.page").waitFor();
   const d = await snapshot(p);
   for (const c of bands)
     expect(d.equipment.find((g) => g.id === bandId(c))?.range).toBeUndefined();
@@ -257,7 +270,7 @@ test("legacy two-round snapshot keeps index, old trips, unknown ball and total w
     s = d.sessions[0];
   d.version = "0.1.5";
   d.campaign = "cable";
-  d.routines = d.routines.slice(0, -7);
+  d.routines = d.routines.slice(0, 21);
   d.routineExercises = d.routineExercises.filter(
     (i) => !i.routine.startsWith("quest-"),
   );
@@ -358,4 +371,104 @@ test("every HOIST entry has both frames", () => {
   expect(illustratedStarts.sort()).toEqual(Object.keys(cables).sort());
   expect(illustratedStarts).toHaveLength(36);
   for (const id of illustratedStarts) expect(illustrated).toContain(id);
+});
+test("refined Tuesday, independent distances, three sets and machine isolation on mobile", async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 320, height: 740 });
+  await begin(p, "Tuesday");
+  const d = validate(await snapshot(p)),
+    s = d.sessions[0];
+  expect(s.items.map((i) => [i.exercise, i.count])).toEqual([
+    ["0", 1],
+    ["push", 3],
+    ["legcurl", 3],
+    ["legext", 3],
+    ["dbcalf", 3],
+    ["farmer", 3],
+    ["12", 3],
+    ["7", 1],
+  ]);
+  expect(s.items[1].distance).toBe("30");
+  expect(s.items[5].distance).toBe("60");
+  expect(s.items.slice(2, 5).map((i) => i.target)).toEqual(
+    Array(3).fill("12–15"),
+  );
+  expect(s.items.at(-1)?.target).toBe("5–10");
+  await jump(p, "Lying leg curl");
+  await expect(field(p, "Pin")).toHaveCount(0);
+  await field(p, "stack selection").fill("20");
+  for (let n = 1; n <= 3; n++) {
+    await click(p, "Log set");
+    await click(p, "Skip rest");
+    if (n < 3) {
+      await expect(p.locator(".exercise-top")).toContainText(n + " of 3");
+      await expect(field(p, "stack selection")).toHaveValue("20");
+    }
+  }
+  await expect(p.locator(".exercise-top")).toContainText("Leg extension");
+  await expect(field(p, "stack selection")).toHaveValue("");
+  await jump(p, "Standing dumbbell calf raise");
+  expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
+  await expect(p.locator(".diagram svg.anatomy")).toHaveAttribute(
+    "data-character",
+    "Half-Orc Barbarian",
+  );
+});
+test("three unilateral sets log both sides before advancement", async ({
+  page: p,
+}) => {
+  await begin(p, "Monday");
+  await jump(p, "Standing single-arm cable row");
+  for (let n = 1; n <= 3; n++) {
+    for (const side of ["left", "right"])
+      await field(p, side + " reps").fill("12");
+    await click(p, "Log set");
+    await click(p, "Skip rest");
+    if (n !== 3)
+      await expect(p.locator(".exercise-top")).toContainText(n + " of 3");
+  }
+  await expect(p.locator(".exercise-top")).toContainText("Cable biceps curl");
+  const d = validate(await snapshot(p));
+  expect(d.sets).toHaveLength(3);
+  for (const l of d.sets)
+    expect(l.values).toMatchObject({ "left reps": "12", "right reps": "12" });
+  const carry = d.sessions[0].items.find((i) => i.exercise === "suitcase");
+  expect(carry).toMatchObject({ count: 3, perSide: true });
+});
+test("v016 migration keeps edited routines and active progress, with idempotent JSON restore", async ({
+  page: p,
+}) => {
+  await p.goto("/");
+  await click(p, "Campaign");
+  await field(p, "Select campaign").selectOption("classic");
+  await click(p, "Home");
+  await click(p, "Monday");
+  await click(p, "Start workout");
+  await click(p, "Skip");
+  await field(p, "Pin").fill("8");
+  await click(p, "Log set");
+  await click(p, "Pause rest");
+  const d = await snapshot(p);
+  d.version = "0.1.6";
+  d.campaign = "adventure";
+  d.routines = d.routines.slice(0, 28);
+  d.routineExercises = d.routineExercises.filter(
+    (i) => !i.routine.startsWith("quest-v7-"),
+  );
+  d.routineExercises.find((i) => i.id === "quest-2-belt")!.target = "custom";
+  d.exercises = d.exercises.filter((e) => e.id !== "dbcalf");
+  const result = validate(d);
+  expect(result.sessions).toEqual(d.sessions);
+  expect(result.sets).toEqual(d.sets);
+  expect(result.routineExercises.slice(0, d.routineExercises.length)).toEqual(
+    d.routineExercises,
+  );
+  expect(result.routines).toHaveLength(35);
+  expect(validate(JSON.parse(JSON.stringify(result)))).toEqual(result);
+  await reopen(p, d);
+  await expect(p.locator(".exercise-top")).toContainText("1 of 2");
+  await expect(button(p, "Resume rest")).toBeVisible();
 });

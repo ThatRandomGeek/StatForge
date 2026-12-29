@@ -247,7 +247,7 @@ test("v0.1.1 backup keeps records, custom settings and original plan", async ({
   ])
     expect(migrated[k]).toEqual(d[k]);
   expect(migrated.routines[0].name).toBe("Saved Sunday");
-  expect(migrated.routines).toHaveLength(28);
+  expect(migrated.routines).toHaveLength(35);
 });
 test("work intervals and a unilateral carry preserve units and IDs", async ({
   page: p,

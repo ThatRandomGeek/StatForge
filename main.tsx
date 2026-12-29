@@ -138,12 +138,14 @@ function App({ d }: { d: Data }) {
   const exercise = (e: string) => d.exercises.find((x) => x.id === e)!;
   const offset =
     d.campaign === "adventure"
-      ? 21
-      : d.campaign === "cable"
-        ? 14
-        : d.campaign === "forge"
-          ? 7
-          : 0;
+      ? 28
+      : d.campaign === "classic"
+        ? 21
+        : d.campaign === "cable"
+          ? 14
+          : d.campaign === "forge"
+            ? 7
+            : 0;
   const routine = d.routines[offset + selected];
   const template = d.routineExercises.filter((i) => i.routine === routine.id);
   const enabled = (x: Entry) =>
@@ -172,6 +174,7 @@ function App({ d }: { d: Data }) {
         }}
       >
         <option value="adventure">The Functional Forge · Adventurers</option>
+        <option value="classic">Adventurers · v0.1.6</option>
         <option value="cable">The Functional Forge · HOIST HD1900</option>
         <option value="forge">The Functional Forge</option>
         <option value="original">Original campaign</option>
@@ -607,14 +610,14 @@ function App({ d }: { d: Data }) {
           <label>
             <input
               type="checkbox"
-              disabled={offset === 21}
+              disabled={offset >= 21}
               checked={routine.rest}
               onChange={() => {
                 routine.rest = !routine.rest;
                 save();
               }}
             />{" "}
-            {selected === 3 && offset !== 21
+            {selected === 3 && offset < 21
               ? "Optional Wednesday rest"
               : "Rest day"}
           </label>
@@ -626,7 +629,7 @@ function App({ d }: { d: Data }) {
         )}
       {offset >= 7 && !routine.rest && (
         <p>
-          {selected === 3 && offset !== 21
+          {selected === 3 && offset < 21
             ? "Easy recovery · Use shorter holds, incline push-ups or rest."
             : "Moderate effort ·"}{" "}
           Leave 3–4 reps in reserve. Take extra recovery as needed.
@@ -716,7 +719,7 @@ function App({ d }: { d: Data }) {
               );
             })}
           </nav>
-          <small>v0.1.6</small>
+          <small>v0.1.7</small>
         </div>
       </header>
       <main>
@@ -937,7 +940,10 @@ function App({ d }: { d: Data }) {
               {rest}
               <details>
                 <summary>Gauntlet recovery &amp; rounds</summary>
-                <CircuitSettings c={d.routines[27].circuit!} save={save} />
+                <CircuitSettings
+                  c={d.routines[d.campaign === "classic" ? 27 : 34].circuit!}
+                  save={save}
+                />
                 <p>
                   Only the round timer runs at a round boundary. No automatic
                   rest before cooldown.
