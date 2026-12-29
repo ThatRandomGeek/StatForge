@@ -1,4 +1,4 @@
-// Pass a locally built, clean v0.1.5 dist directory. No production data is used.
+// Pass a locally built, clean v0.1.6 dist directory. No production data is used.
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { chromium, expect } from "@playwright/test";
@@ -50,12 +50,12 @@ try {
     page.getByRole("button", { name: n, exact: true }).first().click();
   await page.goto(url);
   await page
-    .getByText("v0.1.5", { exact: true })
+    .getByText("v0.1.6", { exact: true })
     .waitFor({ state: "attached" });
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
-  for (const n of ["Sunday", "Start workout", "Skip"]) await click(n);
-  const weight = () => page.getByLabel("lb per dumbbell", { exact: true });
-  await weight().fill("17");
+  for (const n of ["Monday", "Start workout", "Skip"]) await click(n);
+  const weight = () => page.getByLabel("Pin", { exact: true });
+  await weight().fill("9");
   await click("Log set");
   await click("Pause rest");
   await page.waitForTimeout(300);
@@ -71,16 +71,16 @@ try {
     );
   await check();
   await waiting();
-  await expect(weight()).toHaveValue("17");
+  await expect(weight()).toHaveValue("9");
   await page.close();
   await new Promise((r) => setTimeout(r, 800));
   page = await ctx.newPage();
   await page.goto(url);
-  await expect(page.locator("header small")).toHaveText("v0.1.6");
-  await expect(weight()).toHaveValue("17");
+  await expect(page.locator("header small")).toHaveText("v0.1.7");
+  await expect(weight()).toHaveValue("9");
   await expect(page.getByText("1 of 2 sets completed")).toBeVisible();
   console.log(
-    "PASS installed 0.1.5 → 0.1.6 at same URL with active draft and paused timer",
+    "PASS installed 0.1.6 → 0.1.7 at same URL with active draft and paused timer",
   );
   revision++;
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
@@ -106,7 +106,7 @@ try {
   await ctx.setOffline(true);
   await page.reload();
   await click("History");
-  await expect(page.locator("summary").first()).toContainText("Vanguard");
+  await expect(page.locator("summary").first()).toContainText("Iron Caravan");
   console.log(
     "PASS online detection, active deferral, automatic safe activation, cache cleanup, no loop, offline history",
   );

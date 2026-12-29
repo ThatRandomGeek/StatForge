@@ -88,6 +88,22 @@ pose(
   2,
 );
 pose(
+  "dbcalf",
+  "Stand hip-width apart on level ground with a dumbbell beside each thigh.",
+  "hold",
+  arms,
+  [
+    [106, 154],
+    [101, 190],
+    [134, 154],
+    [139, 190],
+  ],
+  undefined,
+  undefined,
+  false,
+  2,
+);
+pose(
   "hold",
   stand + " Set both weights beside you before picking them up.",
   "hold",
@@ -2240,7 +2256,9 @@ export function Illustration({
             "translate(" +
             heel +
             ") rotate(" +
-            (angle(knee, heel) - 90 + (e.id === "toe" ? 31 : 0)) +
+            (angle(knee, heel) -
+              90 +
+              (e.id === "toe" || e.id === "dbcalf" ? 31 : 0)) +
             ") scale(" +
             (!side ? n : 1) +
             " 1)"

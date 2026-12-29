@@ -1,5 +1,6 @@
 import {
   installAdventure,
+  installRefinement,
   isBand,
   bandKeys,
   bands,
@@ -133,14 +134,23 @@ const schema = z.object({
   anatomical: z.boolean().default(false),
   forgeRevision: z.literal(1).optional(),
   version: z
-    .enum(["0.1.0", "0.1.1", "0.1.2", "0.1.3", "0.1.4", "0.1.5", "0.1.6"])
+    .enum([
+      "0.1.0",
+      "0.1.1",
+      "0.1.2",
+      "0.1.3",
+      "0.1.4",
+      "0.1.5",
+      "0.1.6",
+      "0.1.7",
+    ])
     .default("0.1.1"),
   increment: z.number().positive().default(5),
   auto: z.boolean().default(true),
   buzz: z.boolean().default(false),
   seconds: num,
   campaign: z
-    .enum(["forge", "original", "cable", "adventure"])
+    .enum(["forge", "original", "cable", "adventure", "classic"])
     .default("forge"),
   gym: key.default("bartolo"),
   gyms: z.array(z.object({ id: key, name: key })).default([]),
@@ -269,7 +279,7 @@ export function weight(v: Log["values"]) {
 }
 export function migrate(raw: unknown): Data {
   const d = schema.parse(raw);
-  const previous = !["0.1.4", "0.1.5", "0.1.6"].includes(d.version);
+  const previous = !["0.1.4", "0.1.5", "0.1.6", "0.1.7"].includes(d.version);
   if (["0.1.0", "0.1.1"].includes(d.version) && d.routines.length !== 7)
     throw Error("Unexpected campaign count");
   if (d.version !== "0.1.3" && previous) {
@@ -282,9 +292,10 @@ export function migrate(raw: unknown): Data {
     d.version = "0.1.4";
   }
   if (previous || !d.forgeRevision) finalizeForge(d);
-  if (!["0.1.5", "0.1.6"].includes(d.version)) installCable(d);
-  if (d.version !== "0.1.6") installAdventure(d);
-  if (d.routines.length !== 28) throw Error("Incomplete campaigns");
+  if (!["0.1.5", "0.1.6", "0.1.7"].includes(d.version)) installCable(d);
+  if (!["0.1.6", "0.1.7"].includes(d.version)) installAdventure(d);
+  if (d.version !== "0.1.7") installRefinement(d);
+  if (d.routines.length !== 35) throw Error("Incomplete campaigns");
   for (const s of d.sessions)
     for (const i of s.items) {
       const draft = i.draft;
